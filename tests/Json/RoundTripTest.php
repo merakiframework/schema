@@ -225,7 +225,7 @@ final class RoundTripTest extends TestCase
 		$this->assertSame(Quantifier::Every->value, $written['rules'][0]['when']['conditions'][0]['quantifier']);
 	}
 
-	private static function ruleSchema(): Definition
+	public static function ruleSchema(): Definition
 	{
 		$schema = new Definition('UTC', 'rules');
 
@@ -250,7 +250,7 @@ final class RoundTripTest extends TestCase
 		return $schema->fields->getByName('flag')->makeRequired();
 	}
 
-	private static function reader(): Reader
+	public static function reader(): Reader
 	{
 		// The same source the Slot example was built with, found again by its id.
 		return new Reader(sources: [FixedSource::named('consults', Field\Slot\Type::DateTime, '2026-10-13T09:40')]);
