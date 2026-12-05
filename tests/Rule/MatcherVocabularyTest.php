@@ -68,7 +68,7 @@ final class MatcherVocabularyTest extends TestCase
 	 */
 	private function schema(): Definition
 	{
-		$schema = new Definition('vocabulary');
+		$schema = new Definition('UTC', 'vocabulary');
 
 		return $schema->add(
 			$schema->createNumberField('age')->makeOptional(),
@@ -241,7 +241,7 @@ final class MatcherVocabularyTest extends TestCase
 	{
 		// Password and CreditCard have no __toString() on purpose, so a rule cannot read the text
 		// of a secret. The consequence reaching this far is a feature of that decision.
-		$schema = new Definition('secrets');
+		$schema = new Definition('UTC', 'secrets');
 		$schema->add(
 			$schema->createPasswordField('secret')->makeOptional(),
 			$schema->createTextField('flag')->makeOptional(),
@@ -409,7 +409,7 @@ final class MatcherVocabularyTest extends TestCase
 	#[Test]
 	public function each_field_offers_exactly_the_questions_its_value_can_answer(): void
 	{
-		// The guard that keeps nineteen one-line declarations honest. A field whose value gains
+		// The guard that keeps twenty one-line declarations honest. A field whose value gains
 		// Comparable but whose when() still says Basic would silently offer less than it could,
 		// and nothing else in the suite would notice.
 		foreach (Vocabulary::fields() as $kind => $field) {
@@ -445,7 +445,7 @@ final class MatcherVocabularyTest extends TestCase
 		// The reason EmailAddress\Value gained a string form. Checking a domain is among the
 		// likelier rules to want, and before it had one the field landed in Matcher\Basic and
 		// `matches` was not there to call.
-		$schema = new Definition('signup');
+		$schema = new Definition('UTC', 'signup');
 		$schema->add(
 			$email = $schema->createEmailAddressField('email'),
 			$approval = $schema->createBooleanField('needs_approval')->makeOptional(),

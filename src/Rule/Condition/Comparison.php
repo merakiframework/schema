@@ -6,6 +6,7 @@ namespace Meraki\Schema\Rule\Condition;
 use Meraki\Schema\Comparison\Values;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldResult;
+use Meraki\Schema\Json;
 use Meraki\Schema\PartScope;
 use Meraki\Schema\Rule\Condition;
 use Meraki\Schema\Rule\Scoped;
@@ -294,5 +295,21 @@ abstract class Comparison implements Condition, Scoped
 	public function about(Scope $scope): static
 	{
 		return clone($this, ['scope' => $scope]);
+	}
+
+	/**
+	 * Another field, compared against, is written as `{"$scope": …}` — see {@see Json\Encode}.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		$type = Json\Types::ofCondition($this);
+
+		return [
+			'type' => $type,
+			'scope' => (string) $this->scope,
+			'expected' => Json\Encode::value($this->expected, "{$type}/expected"),
+		];
 	}
 }

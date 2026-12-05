@@ -46,7 +46,7 @@ final class UriValidationTest extends TestCase
 
 	private function schema(): Definition
 	{
-		$schema = new Definition('link');
+		$schema = new Definition('UTC', 'link');
 		$schema->add($schema->createUriField('url'));
 
 		return $schema;
@@ -69,7 +69,7 @@ final class UriValidationTest extends TestCase
 	#[Test]
 	public function a_scheme_allowlist_can_be_declared(): void
 	{
-		$schema = new Definition('link');
+		$schema = new Definition('UTC', 'link');
 		$schema->add($schema->createUriField('url')->allowSchemes('https'));
 
 		$this->assertFalse($schema->validate((object)['url' => 'https://example.com'])->anyFailed());
@@ -81,7 +81,7 @@ final class UriValidationTest extends TestCase
 	{
 		// The reason the allowlist exists: anything rendered back into a page or followed
 		// by a redirect must not be able to carry script or inline content.
-		$schema = new Definition('link');
+		$schema = new Definition('UTC', 'link');
 		$schema->add($schema->createUriField('url')->allowSchemes('http', 'https'));
 
 		$this->assertTrue($schema->validate((object)['url' => 'javascript:alert(document.cookie)'])->anyFailed());
@@ -99,7 +99,7 @@ final class UriValidationTest extends TestCase
 	#[Test]
 	public function length_constraints_still_apply(): void
 	{
-		$schema = new Definition('link');
+		$schema = new Definition('UTC', 'link');
 		$schema->add($schema->createUriField('url')->maxLengthOf(20));
 
 		$this->assertTrue($schema->validate((object)['url' => 'https://example.com/a/very/long/path'])->anyFailed());

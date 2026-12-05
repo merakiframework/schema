@@ -7,7 +7,7 @@ use Meraki\Schema\Rule\AppliedOutcome;
 use Meraki\Schema\Rule\ConditionGroup;
 use Meraki\Schema\Rule\Outcome;
 
-class Rule
+class Rule implements \JsonSerializable
 {
 	public function __construct(
 		public readonly ConditionGroup $condition,
@@ -34,5 +34,21 @@ class Rule
 			fn(Outcome $outcome): AppliedOutcome => new AppliedOutcome($this, $outcome, $matched),
 			array_values($matched ? $this->outcomes : $this->else),
 		);
+	}
+
+	/**
+	 * `else` is left out when there is none, which is most rules.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		$document = ['when' => $this->condition, 'then' => array_values($this->outcomes)];
+
+		if ($this->else !== []) {
+			$document['else'] = array_values($this->else);
+		}
+
+		return $document;
 	}
 }

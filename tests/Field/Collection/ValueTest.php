@@ -22,7 +22,7 @@ final class ValueTest extends TestCase
 {
 	private function rowsFor(array $submitted): Value
 	{
-		$schema = new Definition('invoice');
+		$schema = new Definition('UTC', 'invoice');
 		$schema->add($schema->createCollectionField(
 			'lines',
 			$schema->createTextField('sku'),
@@ -189,7 +189,7 @@ final class ValueTest extends TestCase
 	#[Test]
 	public function it_is_never_equal_to_a_value_of_another_kind(): void
 	{
-		$schema = new Definition('other');
+		$schema = new Definition('UTC', 'other');
 		$text = $schema->createTextField('t')->resolvedValueFor('a');
 
 		$this->assertFalse($this->rowsFor([])->equals($text));

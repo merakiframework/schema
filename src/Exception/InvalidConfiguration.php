@@ -361,4 +361,61 @@ final class InvalidConfiguration extends InvalidArgumentException implements Exc
 			. 'Name the countries you want the rules for.'
 		);
 	}
+
+	// ── time zones ──────────────────────────────────────────────────────────
+
+	/**
+	 * A zone is a region from the time zone database, spelled as the database spells it. An offset
+	 * is right for half the year where daylight saving applies, and a misspelling PHP forgives is
+	 * one another language reading the same document might not.
+	 */
+	public static function timeZoneIsNotARegion(string $given, ?string $spelled): self
+	{
+		if ($spelled !== null) {
+			return new self("'{$given}' is spelled '{$spelled}' in the time zone database; write it that way.");
+		}
+
+		return new self(
+			"'{$given}' is not a time zone region. Name one from the time zone database, such as "
+			. "'Australia/Sydney' or 'UTC'.",
+		);
+	}
+
+	// ── slots ───────────────────────────────────────────────────────────────
+
+	public static function sourceIdIsNotUsable(string $id): self
+	{
+		return new self(
+			"'{$id}' cannot name a slot source: use letters, digits, '_' and '-', not starting with a "
+			. 'digit. A port writes it into a document and a URL, so it has the shape of a field name.',
+		);
+	}
+
+	/**
+	 * Two sources answering to one id would leave a document naming either, depending on which a
+	 * reader happened to keep.
+	 */
+	public static function sourceIdIsUsedTwice(string $id): self
+	{
+		return new self(
+			"Two slot sources are called '{$id}'. A document names a source by its id, so each needs "
+			. 'its own.',
+		);
+	}
+
+	/**
+	 * Every value one field holds is the same type of slot, and a source of another type would
+	 * change that underneath the values already submitted against the field.
+	 */
+	public static function sourceOffersAnotherTypeOfSlot(
+		string $field,
+		string $holds,
+		string $source,
+		string $offers,
+	): self {
+		return new self(
+			"'{$field}' holds {$holds} slots, and source '{$source}' offers {$offers} ones. A field "
+			. 'holds one type of slot; use a source that offers the same type, or another field.',
+		);
+	}
 }

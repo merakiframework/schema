@@ -8,6 +8,7 @@ use Meraki\Schema\Comparison\Order;
 use Meraki\Schema\Field;
 use Meraki\Schema\Field\ParsedValue;
 use Meraki\Schema\FieldName;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -65,6 +66,7 @@ final class ValueObjectTest extends TestCase
 		yield 'Number' => [Field\Number::class, '18'];
 		yield 'Password' => [Field\Password::class, 'correct horse battery staple'];
 		yield 'PhoneNumber' => [Field\PhoneNumber::class, (object) ['number' => '0411 222 333', 'country' => 'AU']];
+		yield 'Slot' => [Field\Slot::class, '2030-01-01T09:30'];
 		yield 'Text' => [Field\Text::class, 'hello'];
 		yield 'Time' => [Field\Time::class, '09:30'];
 		yield 'Uri' => [Field\Uri::class, 'https://example.test'];
@@ -294,7 +296,7 @@ final class ValueObjectTest extends TestCase
 	#[Test]
 	public function a_failing_row_fails_the_collection_and_the_schema(): void
 	{
-		$schema = new \Meraki\Schema\Definition('invoice');
+		$schema = new \Meraki\Schema\Definition('UTC', 'invoice');
 		$schema->add($schema->createCollectionField('lines', $schema->createNumberField('qty')));
 
 		$result = $schema->validate((object) ['lines' => ['only' => (object) ['qty' => 'not a number']]]);
@@ -351,6 +353,8 @@ final class ValueObjectTest extends TestCase
 			$arguments[] = match (true) {
 				$name === FieldName::class => new FieldName('test'),
 				$name === Field::class => new Field\Text(new FieldName('item')),
+				$name === Field\Slot\Source::class => Field\Slot\FixedSource::offeringNothing(),
+				$name === TimeZoneRegion::class => TimeZoneRegion::of('UTC'),
 				$name === 'array' => ['a', 'b'],
 				$name === 'string' => 'test',
 				$name === 'int' => 1,

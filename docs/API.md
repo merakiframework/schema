@@ -21,6 +21,7 @@ tests are right.
 - [How things are named](#how-things-are-named)
 - [Baselines](#baselines)
 - [Field decisions worth knowing](#field-decisions-worth-knowing)
+- [Writing a schema down](#writing-a-schema-down)
 - [Reading a result](#reading-a-result)
 - [Constraints](#constraints)
 - [Scopes](#scopes)
@@ -48,13 +49,21 @@ The three names line up on purpose: `minLengthOf()` sets `$minLength` and report
 ```php
 use Meraki\Schema\Definition;
 
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
     $schema->createEmailAddressField('email'),
 );
 ```
+
+**Every schema names its time zone**, as the time zone database names the region:
+`'Australia/Sydney'`, `'America/New_York'`, `'UTC'`. It is where days are counted, so it decides
+whether a card that expires this month has expired yet — at one instant it is still July in New York
+and already August in Sydney. Required, so that nobody gets UTC by not choosing; an offset such as
+`+10:00` is refused, because it is right for only part of the year where daylight saving applies;
+and so is a spelling the database does not use, such as `australia/sydney`, because a document
+carries the name to readers in other languages.
 
 **Build, configure, then add.** A field is immutable, so every configuration method hands back a
 copy and the finished one is what gets added:
@@ -73,7 +82,7 @@ get wrong.
 A schema declares a region once, and the region-aware fields inherit it:
 
 ```php
-$schema = (new Definition('booking'))->for('AU');
+$schema = (new Definition('Australia/Sydney', 'booking'))->for('AU');
 
 $schema->createAddressField('billing');            // restricted to AU
 $schema->createPhoneNumberField('mobile');         // ditto
@@ -103,6 +112,7 @@ and the euro spans twenty.
 | `Number` | `clearStep()`, `inIncrementsOf()`, `maxPrecisionOf()`, `maxValueOf()`, `minValueOf()`, `scaleTo()` | `minValue`, `maxValue`, `step`, `scale`, `maxPrecision` | `Number\Value` |
 | `Password` | `maxLengthOf()`, `minLengthOf()`, `minNumberOfDigits()`, `minNumberOfLowercaseChars()`, `minNumberOfSymbols()`, `minNumberOfUppercaseChars()`, `minStrengthOf()` | `minLength`, `maxLength`, `minStrength`, `minUppercaseChars`, `minLowercaseChars`, `minDigits`, `minSymbols` | `Password\Value` |
 | `PhoneNumber` | `allowCountries()`, `clearAllowedCountries()`, `ofType()` | `numberRequired`, `countryRequired`, `allowedCountries`, `numberType` | `PhoneNumber\Value` |
+| `Slot` | `offeredBy()` | `available` | `Slot\Value` |
 | `Text` | `maxLengthOf()`, `minLengthOf()`, `mustMatch()` | `minLength`, `maxLength`, `pattern` | `Text\Value` |
 | `Time` | `after()`, `atIntervalsOf()`, `from()`, `through()`, `until()` | `from`, `after`, `until`, `through`, `interval`, `precision` | `Time\Value` |
 | `Uri` | `allowSchemes()`, `clearAllowedSchemes()`, `maxLengthOf()`, `minLengthOf()` | `minLength`, `maxLength`, `allowedSchemes` | `Uri\Value` |
@@ -383,19 +393,99 @@ $billing = $schema->createAddressField('billing', ['AU']);
 // 'AU', 'au' and 'Australia' are one country, stored as the code.
 ```
 
-### `CreditCard` holds a clock, not a time
+### `CreditCard` holds a clock and a time zone, not a date
 
-"Has this expired" needs *now*, and a field is built once and shared across every request after
-that. So it holds a **source** of the instant:
+"Has this expired" needs *today*, which takes two things: *now*, and *where*. A field is built once
+and shared across every request after that, so it holds a **source** of the instant, and the zone
+the schema counts days in:
 
 ```php
-$schema = new Definition('checkout', clock: new FixedClock($instant));   // testable
+$schema = new Definition('Australia/Sydney', 'checkout', clock: new FixedClock($instant));   // testable
 $schema->createCreditCardField('card')->mustExpireInFuture();
 ```
 
 Reading the date once into a property would start rejecting valid cards the day after the schema
 was built. The instant actually used is on the result as `$evaluatedAt`, read **once per request**
-rather than once per field, so two time-relative fields cannot disagree by microseconds.
+rather than once per field, so two time-relative fields cannot disagree by microseconds. A card is
+good through the last day of its expiry month in the schema's zone.
+
+### `Slot` asks a source, and never holds the slots
+
+```php
+$schema->createSlotField('appointment', $consultations);   // your Slot\Source
+```
+
+The obvious shape for "one of the times on offer" is an `Enum` of every start, and it stops working
+at the size a booking platform is. Eighteen months of fifteen-minute slots for one practitioner is
+around twelve thousand values, they change with every booking, and an enum's value is text, so no
+rule could ask whether a slot falls in the holidays. Nothing needs the whole list: validating needs
+one answer about one value, and a picker needs the week on screen.
+
+So the field holds a `Slot\Source` — the application's, over whatever holds its slots — and asks it
+about the one slot submitted. What the definition carries is the source's `SourceId`, which is what
+a port writes down and finds the source by when it draws a picker. Its size does not depend on how
+far ahead bookings open, and the offered slots need not fall on any interval.
+
+**`available` is a constraint, not the shape.** "Not a date and time" and "not available" are
+different sentences, so a value of the right type always reads, and the constraint reports whether
+the source offers it. Its bound is the source's id.
+
+**An outage is a skip.** A source answers `Availability::Available`, `Unavailable` or
+`CannotCheck`, and the last skips the constraint — nothing was learned about the slot. A field with
+only skipped and passed constraints has passed, so an outage lets the form through. That is the
+trade: the check is advice, and the booking is what refuses a slot that has gone. A source that would
+rather fail the request throws, and the field does not catch it.
+
+**One type of slot per field.** A slot is a day, a date and time, or a time of day (`Slot\Type`).
+The source declares which and the field takes it from there; a value of another type is unreadable,
+and `offeredBy()` refuses a source of another type.
+
+**Wall-clock time.** `09:40` is 09:40 where the slot happens, which is what `datetime-local`
+submits. Nothing is converted, so rule bounds mean what they say; converting to UTC up front would
+fix today's offset onto a booking eighteen months out.
+
+`offeredBy()` exists for rules — `->then($appointment->offeredBy($extended))` switches source on the
+service chosen. A source *per practitioner* waits on constraints that can read another field: one
+rule per practitioner puts the practitioner list back into the definition.
+
+## Writing a schema down
+
+```php
+$json = json_encode($schema);
+
+$schema = (new Json\Reader(sources: [$consultations], clock: $clock))->read($json);
+```
+
+The document is defined by JSON Schema in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), and every document
+names the edition it is written to in `$schema` — the same key an editor reads to validate and
+complete the file. A reader in any language rebuilds the same schema from it.
+
+**Configuration, never baselines.** A field writes what was configured and nothing it already was:
+a password field nobody configured writes no minimum length. That is how
+[baselines stay the library's](#baselines-do-not-serialise--and-this-will-bite) — raise one, and
+every stored document gets it.
+
+**Rebuilt the way code builds it.** The reader calls each field's constructor and withers, and adds
+each rule through `addRule()`, so a document cannot describe a field code could not have built: a
+minimum below a baseline raises the `InvalidConfiguration` it raises for code. What a wither cannot
+check — a key the format does not have, a value of the wrong JSON type — is an
+`Exception\MalformedDocument`, which names where in the document.
+
+**Refused, never skipped.** An edition, field type, key, condition or outcome the reader does not
+know is an error. Skipping a field would validate a form with that field missing from it.
+
+**What the reader is handed.** A slot's source is the application's code, so the document carries
+its id and the reader is given the source; a clock is where *now* comes from on one machine. The
+time zone is not handed over — it is the schema's, and always written, so a card read from a
+document counts days where the schema is, whatever machine reads it. Nothing else is needed — no network, no files, nothing beyond the data this library already ships with.
+
+**Only the types this library ships.** A field type of your own has no form in a document, and
+writing one raises `Exception\Unwritable` — a document no reader could rebuild is worse than none.
+
+Field types are written kebab-cased (`credit-card`, `date-time`) and conditions snake-cased
+(`not_equals`, `is_empty`): the spellings `meraki/schema-json` and the matcher table in
+[ROADMAP.md](ROADMAP.md) published first.
 
 ## Reading a result
 
@@ -615,7 +705,7 @@ four matchers, one per capability set, and a field's declaration picks one:
 | [`Matcher\Basic`](../src/Rule/Matcher/Basic.php) | Address, Boolean, Collection, CreditCard, File, Password |
 | [`Matcher\Ordered`](../src/Rule/Matcher/Ordered.php) | Money |
 | [`Matcher\Text`](../src/Rule/Matcher/Text.php) | EmailAddress, Enum, Name, PhoneNumber, Text, Uri, Uuid |
-| [`Matcher\OrderedText`](../src/Rule/Matcher/OrderedText.php) | Number, Date, DateTime, Time, Duration |
+| [`Matcher\OrderedText`](../src/Rule/Matcher/OrderedText.php) | Number, Date, DateTime, Time, Duration, Slot |
 
 So `$notes->when()->isAtLeast(3)` is a **call to a method that is not there** — absent from
 completion, refused by PHPStan, fatal at runtime. That is the difference between this and one
@@ -623,7 +713,7 @@ matcher with a `mixed` bound, which can only refuse the same mistake once the ru
 
 Which set a field gets follows from its value: *ordered* means the value implements
 [`Comparison\Comparable`](../src/Comparison/Comparable.php), *text* means it is `Stringable`. A
-test asserts every field's declaration against its value's actual capabilities, so the nineteen
+test asserts every field's declaration against its value's actual capabilities, so the twenty
 one-line declarations cannot drift.
 
 `Password` and `CreditCard` have no string form **on purpose**, so neither can be pattern-matched

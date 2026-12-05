@@ -31,7 +31,7 @@ final class SealedSchemaTest extends TestCase
 {
 	private function schema(): Definition
 	{
-		$schema = new Definition('sealed');
+		$schema = new Definition('UTC', 'sealed');
 		$schema->add($schema->createTextField('username'));
 
 		return $schema;
@@ -137,7 +137,7 @@ final class SealedSchemaTest extends TestCase
 		$this->expectException(LogicException::class);
 		$this->expectExceptionMessage('has no fields');
 
-		(new Definition('nothing'))->validate((object) []);
+		(new Definition('UTC', 'nothing'))->validate((object) []);
 	}
 
 	#[Test]
@@ -146,7 +146,7 @@ final class SealedSchemaTest extends TestCase
 		// Resolving is the same question asked without checking, so it gets the same answer.
 		$this->expectException(LogicException::class);
 
-		(new Definition('nothing'))->resolve();
+		(new Definition('UTC', 'nothing'))->resolve();
 	}
 
 	/**
@@ -156,7 +156,7 @@ final class SealedSchemaTest extends TestCase
 	#[Test]
 	public function an_empty_schema_may_still_be_built(): void
 	{
-		$schema = new Definition('nothing');
+		$schema = new Definition('UTC', 'nothing');
 
 		$this->assertCount(0, $schema->fields);
 

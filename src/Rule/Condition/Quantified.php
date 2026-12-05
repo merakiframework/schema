@@ -5,6 +5,7 @@ namespace Meraki\Schema\Rule\Condition;
 
 use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Field;
+use Meraki\Schema\Json;
 use Meraki\Schema\Rule\Condition;
 use Meraki\Schema\Rule\Quantifier;
 use Meraki\Schema\Rule\Scoped;
@@ -107,5 +108,17 @@ final class Quantified implements Condition
 				new Scope\Row($this->column->field, $row, $this->column->addresses()),
 			),
 		);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'type' => Json\Types::ofCondition($this),
+			'quantifier' => $this->quantifier->value,
+			'condition' => $this->of,
+		];
 	}
 }

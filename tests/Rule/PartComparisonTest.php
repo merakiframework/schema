@@ -47,7 +47,7 @@ final class PartComparisonTest extends TestCase
 
 	private function schema(): Definition
 	{
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add(
 			$schema->createAddressField('billing', ['AU', 'NZ']),
 			$schema->createAddressField('shipping', ['AU', 'NZ']),

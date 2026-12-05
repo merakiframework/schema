@@ -3,12 +3,16 @@ declare(strict_types=1);
 
 namespace Meraki\Schema;
 
+use Meraki\Schema\Exception\InvalidConfiguration;
 use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Exception\NothingToValidate;
+use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Rule\AppliedOutcome;
 use Meraki\Schema\Rule\Condition;
 use Brick\DateTime\Clock;
 use Brick\DateTime\Clock\SystemClock;
+use Brick\DateTime\TimeZoneRegion;
+use DateTimeZone;
 
 /**
  * A schema: the fields somebody is being asked for, and the rules between them.
@@ -18,7 +22,7 @@ use Brick\DateTime\Clock\SystemClock;
  * {@see SchemaValidationResult} and leaves this exactly as it was, which is what makes one
  * instance safe to serve every request in a long-running process, concurrently.
  *
- *     $schema = new Definition('signup');
+ *     $schema = new Definition('Australia/Sydney', 'signup');
  *     $schema->add($schema->createTextField('username')->minLengthOf(3));
  *
  *     $result = $schema->validate((object) ['username' => 'jo']);
@@ -44,26 +48,58 @@ use Brick\DateTime\Clock\SystemClock;
  * half of a *field*. Different namespaces, different jobs — and inside `Meraki\Schema\Field`
  * the bare name means the trait, so anything there referring to this class qualifies it.
  */
-final class Definition
+final class Definition implements \JsonSerializable
 {
 	use Field\BuildsFields;
 
 	public readonly FieldName $name;
 
 	/**
+	 * The zone comes first because nothing about a schema is settled without it: "has this card
+	 * expired" has no answer until somebody says where.
+	 *
+	 * @param string|TimeZoneRegion $timeZone where days are counted, named as the time zone database
+	 *        names it — `'Australia/Sydney'`, `'UTC'`. Required: see {@see self::$timeZone}.
 	 * @param Clock|null $clock where *now* comes from for every field this schema builds. A
 	 *        source of the instant, never an instant: {@see SystemClock} is stateless and safe to
 	 *        share, whereas reading the time once into a property would start giving one request's
 	 *        answer to the next.
+	 * @throws InvalidConfiguration if the zone is not a region the time zone database names
 	 */
 	public function __construct(
+		string|TimeZoneRegion $timeZone,
 		string $name,
 		public private(set) Field\Set $fields = new Field\Set(),
 		public private(set) Rule\Set $rules = new Rule\Set(),
 		?Clock $clock = null,
 	) {
 		$this->name = new FieldName($name);
+		$this->timeZone = $timeZone instanceof TimeZoneRegion ? $timeZone : self::zoneNamed($timeZone);
 		$this->clock = $clock ?? new SystemClock();
+	}
+
+	/**
+	 * The region, if the database names it exactly so. PHP would accept `australia/sydney` and an
+	 * offset like `+10:00` as well; neither is accepted here, because a document carries this name
+	 * to readers in other languages, and an offset is only right for part of the year.
+	 *
+	 * @throws InvalidConfiguration
+	 */
+	private static function zoneNamed(string $name): TimeZoneRegion
+	{
+		$regions = DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC);
+
+		if (in_array($name, $regions, true)) {
+			return TimeZoneRegion::of($name);
+		}
+
+		foreach ($regions as $region) {
+			if ($name !== '' && strcasecmp($region, $name) === 0) {
+				throw InvalidConfiguration::timeZoneIsNotARegion($name, $region);
+			}
+		}
+
+		throw InvalidConfiguration::timeZoneIsNotARegion($name, null);
 	}
 
 	public function add(Field ...$fields): self
@@ -406,4 +442,30 @@ final class Definition
 		return $this;
 	}
 
+	/**
+	 * The schema as a document: the version of the format it is written to, its name, its fields
+	 * and its rules. `json_encode($schema)` writes it, and {@see Json\Reader} reads it back.
+	 *
+	 * The time zone is written, because which day it is belongs to the schema. The clock is not: it
+	 * is where *now* comes from on one machine, so whatever reads the document brings its own.
+	 *
+	 * @return array{
+	 *     '$schema': string,
+	 *     name: string,
+	 *     timeZone: string,
+	 *     fields: list<Field>,
+	 *     rules: list<Rule>,
+	 * }
+	 * @throws Unwritable if something the schema holds has no form in a document
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'$schema' => Json\Version::CURRENT->value,
+			'name' => (string) $this->name,
+			'timeZone' => $this->timeZone->getId(),
+			'fields' => array_values($this->fields->toArray()),
+			'rules' => $this->rules->jsonSerialize(),
+		];
+	}
 }

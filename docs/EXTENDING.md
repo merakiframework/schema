@@ -262,13 +262,18 @@ $schema->add((new Isbn(new FieldName('isbn')))->thirteenDigitsOnly());
 ```
 
 If your field needs a clock or the schema's country list, `BuildsFields::$clock` and
-`$defaultCountries` are `protected` — use the trait in your own builder and they are yours.
+`$defaultCountries` are `protected` — use the trait in your own builder and they are yours. A field
+that asks what *day* it is also needs `BuildsFields::$timeZone`, which is public to read.
 
 **Rules.** Nothing to do. Your field is a rule subject already.
 
-**Serialization and rendering.** `meraki/schema-json` and `meraki/schema-html` dispatch per type,
-so a type they have never heard of needs a case registering with them. `registerFieldRenderer()`
-is the documented hook on the HTML side.
+**Writing it down.** A field type of your own has no form in the JSON document, and writing a schema
+that holds one raises `Exception\Unwritable`. That is deliberate: the format describes the types
+this library ships, so a reader in any language knows every type it can meet, and a document is
+never written that no reader could rebuild. A schema you only validate in PHP is unaffected.
+
+**Rendering.** `meraki/schema-html` dispatches per type, so a type it has never heard of needs a
+case registering with it. `registerFieldRenderer()` is the documented hook.
 
 ## If you are writing a port
 

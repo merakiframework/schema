@@ -12,11 +12,12 @@ know why.
 ### Before you start
 
 - **PHP 8.5 is required.** `2.0` uses clone-with and property hooks; there is no 8.4 fallback.
-- **The ports are not migrated yet.** `meraki/schema-html` and `meraki/schema-json` do not work
-  against `2.0.0-alpha.3`. If you depend on either, stay on `1.14.0` until they are tagged.
-- **Your stored documents still load.** The serialized form is unchanged: `#/fields/x/value` is
-  still the scope wire format, and conditions and outcomes keep their `type`/`action` shapes.
-  This is an API break, not a data break.
+- **`meraki/schema-html` is not migrated yet** and does not work against `2.0.0-alpha.3`. If you
+  depend on it, stay on `1.14.0` until it is tagged.
+- **`meraki/schema-json` is replaced by the core.** `json_encode($schema)` writes a document and
+  `Json\Reader` reads one back — see [Writing a schema down](#writing-a-schema-down).
+- **Stored `1.x` documents do not load as they are.** This is a data break as well as an API one;
+  what changed, and why, is below.
 
 ### The one idea behind every change
 
@@ -104,10 +105,15 @@ $schema = new Facade('signup');
 
 // now
 use Meraki\Schema\Definition;
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 ```
 
-Nothing else about it changed — same constructor, same methods, same behaviour.
+One thing about it did change: **it takes a time zone**, as the first argument, and there is no
+default. It is where days are counted — a card is good through the last day of its expiry month,
+and at one instant that day has ended in Sydney and not in New York. `1.x` counted in UTC without
+saying so. Name the region as the time zone database does (`'Australia/Sydney'`, `'UTC'`); an
+offset is refused, because it is right for only part of the year where daylight saving applies.
+A `CreditCard` built directly takes one too, as a `TimeZoneRegion`.
 
 `Facade` named a pattern rather than a thing, and not accurately: a facade simplifies a subsystem
 you could still use directly, and there is no schema underneath this one. The codebase had
@@ -135,7 +141,7 @@ $schema->addTextField('username', function (Field\Text $f): void {
 });
 
 // 2.0
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
 );
@@ -150,7 +156,7 @@ Two consequences worth knowing:
   about it, so most schemas now read as a series of `create…` assignments followed by one `add()`.
 
 `Field\Factory` is gone; the schema builds its own fields. `Factory::for('AU')` is now
-`(new Definition('booking'))->for('AU')`.
+`(new Definition('Australia/Sydney', 'booking'))->for('AU')`.
 
 A collection takes its template fields directly instead of a closure:
 
@@ -274,7 +280,7 @@ $schema = new Facade('signup', messages: $provider);
 $result = $schema->validate($data, locale: 'en-AU');
 
 // now
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 $result = $schema->validate($data, locale: 'en-AU', messages: $provider);
 ```
 
@@ -669,6 +675,35 @@ nameable. See [The four temporal bounds](docs/API.md#the-four-temporal-bounds).
   every value with "yes", so the field returned a verdict on a question nobody asked. Code that
   asserted `Passed` on an unconfigured `from` or `until` needs to expect `Skipped`.
 
+### Writing a schema down
+
+```php
+// 1.x
+$json = (new JsonSerializer())->serialize($schema);
+$schema = (new JsonDeserializer())->deserialize($json);
+
+// 2.0
+$json = json_encode($schema);
+$schema = (new Json\Reader(sources: [$consultations]))->read($json);
+```
+
+The document is now defined by JSON Schema in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), so a reader in
+another language rebuilds the same schema. A `1.x` document differs from it in six ways, and the
+reader refuses it rather than guessing:
+
+| `1.x` | `2.0` | Why |
+| --- | --- | --- |
+| no version | `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json"` | A reader refuses an edition it does not know instead of misreading it |
+| no time zone | `"timeZone": "Australia/Sydney"`, required | Which day it is belongs to the schema, not to whichever machine reads it |
+| `"value"` on every field | gone | A submitted or prefilled value is per-request and never belongs to a definition |
+| `min`, `max`, every key always written | `minLength`, `minValue`, … and only what was configured | Names say what they measure; a baseline left out stays the library's to raise |
+| `"target"` on a condition | `"scope"` | One word for a path into the schema, everywhere |
+| `"require"`, `"make_optional"` outcomes | `"reconfigure"` with `"changes": {"optional": false}` | An outcome is the field put through its own withers, whatever they are |
+
+Converting is mechanical — rebuild the schema in PHP from the old document's intent and write it
+again — and there is no converter, because a `1.x` document cannot say which baselines it meant.
+
 ### Two things to know before you store rules
 
 - **Every public property of a field is now wire format.** `ScopeResolver` addresses any public
@@ -682,7 +717,7 @@ nameable. See [The four temporal bounds](docs/API.md#the-four-temporal-bounds).
 
 ### What did not change
 
-Stored documents, the scope wire format, `defaultsTo()`, the constraint vocabulary for the fields
+The scope wire format, `defaultsTo()`, the constraint vocabulary for the fields
 that survived, and the fact that this library does not decide what a failure sounds like. Message
 wording lives in installable MessageFormat 2 packs; with no provider configured the library
 behaves exactly as it did.

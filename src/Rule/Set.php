@@ -8,7 +8,7 @@ use Meraki\Schema\Rule;
 /**
  * @implements \IteratorAggregate<int, Rule>
  */
-class Set implements \IteratorAggregate, \Countable
+class Set implements \IteratorAggregate, \Countable, \JsonSerializable
 {
 	/** @var list<Rule> */
 	private array $rules = [];
@@ -106,5 +106,13 @@ class Set implements \IteratorAggregate, \Countable
 	public function isEmpty(): bool
 	{
 		return count($this->rules) === 0;
+	}
+
+	/**
+	 * @return list<Rule>
+	 */
+	public function jsonSerialize(): array
+	{
+		return array_values($this->toArray());
 	}
 }

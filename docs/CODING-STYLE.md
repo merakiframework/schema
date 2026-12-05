@@ -256,24 +256,32 @@ Name them for what the author is saying, not for the property being set: `minLen
 
 ---
 
-## The core does not serialise
+## The document is JSON, and the core owns it
 
-A wire format is a port's job. `meraki/schema-json` turns a schema into JSON and back;
-`meraki/schema-html` turns one into markup. The core holds the PHP object model and nothing else —
-no `serialize()`, no `__serialize()`/`__sleep()`, no `JsonSerializable`, and no hand-rolled string
-format either. A `role:admin;level:5` parser is a wire format wearing different clothes.
+A schema written down is a JSON document, defined by JSON Schema in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), and the core writes
+and reads it: `json_encode($schema)` and `Json\Reader`. It used to be a port's job, in
+`meraki/schema-json`, and that is what let it drift — the port stopped working for a whole major
+version while nothing in the core went red. A format other languages read is a contract, and a
+contract belongs to the thing that makes the promise.
+
+`JsonSerializable` is how a class takes part, and nothing else is: no `serialize()`, no
+`__serialize()`/`__sleep()`, and no hand-rolled string format. A `role:admin;level:5` parser is a
+wire format wearing different clothes. Markup is still a port's job — `meraki/schema-html` turns a
+schema into a form, and a form cannot be read back into the schema that drew it.
 
 Two consequences worth stating, because both have caught us out:
 
-- **The core makes no serialisability promise.** Fields hold closures, so PHP's `serialize()`
+- **The core makes no PHP serialisability promise.** Fields hold closures, so PHP's `serialize()`
   refuses them outright. That is not a defect to fix; it is the absence of a promise that was never
   made. Tests wanting to prove a definition did not change, or that it retained no user data, use
   `print_r($schema, true)` — which renders closures, marks cycles as `*RECURSION*`, prints no
   object ids to destabilise it, and shows a value captured by a closure, which `serialize()` could
   not have reached. Reach for a hand-rolled graph walker only if `print_r` stops being enough.
-- **"Serialised" is the wrong word for a core docblock.** Saying a separation "keeps a serialised
-  schema free of user data" quietly asserts that the core serialises. It keeps a *definition* free
-  of user data; what a port then does with it is the port's business.
+- **A document holds the definition and nothing per-request.** Prefills, submitted values and the
+  clock never touch a definition, so none of them can reach a document — which is how "a
+  serialised schema can never contain user data" is true by construction rather than by care.
+
 ---
 
 ## An object is a record; an array is a list

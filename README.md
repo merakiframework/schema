@@ -10,19 +10,20 @@
 > input is objects rather than arrays, and every field parses to a value object.
 > [UPGRADING.md](UPGRADING.md) is the migration guide.
 >
-> **The sibling packages are not migrated yet** — `meraki/schema-html` and `meraki/schema-json`
-> do not work against this tag. If you depend on either, stay on `1.14.0`, which is the last
-> stable `1.x` release.
+> **`meraki/schema-html` is not migrated yet** and does not work against this tag; if you depend
+> on it, stay on `1.14.0`, which is the last stable `1.x` release. `meraki/schema-json` is not
+> needed any more: writing a schema as JSON and reading it back is part of the core in 2.0.
 >
 > The public API is otherwise settled; the scope string format is the one part deliberately left
 > unfrozen ([docs/LIMITATIONS.md](docs/LIMITATIONS.md)). See [CHANGELOG.md](CHANGELOG.md) and
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Define a form **once** — its fields, their constraints, and the rules that wire them together —
-and validate input against that description. The core knows nothing about HTTP, HTML or JSON.
+and validate input against that description. The core knows nothing about HTTP or HTML, and
+writes a schema down as a JSON document any language can read back.
 
 ```php
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 
 $schema->add(
     $schema->createEmailAddressField('email'),
@@ -42,7 +43,7 @@ $result->anyFailed();   // false
 | Package | Responsibility |
 | --- | --- |
 | [`meraki/schema`](https://github.com/merakiframework/schema) | Define and validate schemas (this package) |
-| [`meraki/schema-json`](https://github.com/merakiframework/schema-json) | Serialize a schema and read it back |
+| [`schema-spec`](https://github.com/merakiframework/schema-spec) | The JSON document format, as JSON Schema, shared by every implementation |
 | [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a form, normalize request input, produce messages |
 
 ## Why this library
@@ -75,7 +76,7 @@ composer require meraki/schema
 ```php
 use Meraki\Schema\Definition;
 
-$schema = new Definition('contact_form');
+$schema = new Definition('Australia/Sydney', 'contact_form');
 
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
@@ -83,7 +84,12 @@ $schema->add(
 );
 ```
 
-Two things to know straight away, because both are unusual and both are deliberate.
+Three things to know straight away, because all three are unusual and all three are deliberate.
+
+**A schema says where it is.** The first argument is the time zone its days are counted in, named
+as the time zone database names it — `'Australia/Sydney'`, `'UTC'`. It is required because the
+same instant is a different day in Sydney and in New York, so "has this card expired" has no answer
+until somebody says where. Nothing picks UTC for you.
 
 **A field is immutable.** Every configuration method hands back a *copy*, so the result has to be
 kept:
@@ -197,11 +203,11 @@ format other than MF2.
 
 ## Field types
 
-Nineteen, each parsing to its own value object:
+Twenty, each parsing to its own value object:
 
 `Address` · `Boolean` · `Collection` · `CreditCard` · `Date` · `DateTime` · `Duration` ·
 `EmailAddress` · `Enum` · `File` · `Money` · `Name` · `Number` · `Password` · `PhoneNumber` ·
-`Text` · `Time` · `Uri` · `Uuid`
+`Slot` · `Text` · `Time` · `Uri` · `Uuid`
 
 [docs/API.md](docs/API.md) lists every field's configuration and the constraint names it reports.
 [docs/COOKBOOK.md](docs/COOKBOOK.md) has the common form patterns as one snippet each.
@@ -218,7 +224,7 @@ $schema->add(
 Declare a region once and the region-aware fields inherit it:
 
 ```php
-$schema = (new Definition('booking'))->for('AU');
+$schema = (new Definition('Australia/Sydney', 'booking'))->for('AU');
 $schema->createAddressField('billing');      // restricted to AU
 $schema->createPhoneNumberField('mobile');   // ditto
 ```
@@ -298,7 +304,7 @@ $result->forField('participant_name')->wasAlteredByRule();   // true
 A schema is a definition and nothing per-request touches it, so one instance serves many requests:
 
 ```php
-$schema = new Definition('signup');    // built once, at boot
+$schema = new Definition('Australia/Sydney', 'signup');    // built once, at boot
 // ...
 $alice = $schema->validate($a);    // two requests, in any order,
 $mallory = $schema->validate($b);  // interleaved or not

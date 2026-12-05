@@ -51,7 +51,7 @@ belongs to one request — what was submitted, what each check said — comes ba
 object, and nothing is written back.
 
 ```php
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 $schema->add($schema->createTextField('username')->minLengthOf(3));
 
 $a = $schema->validate((object) ['username' => 'jo']);     // fails
@@ -112,7 +112,7 @@ src/
 ├── Scope.php               a path to something, like #/fields/x/value
 ├── Rule.php                if this, then that
 │
-├── Field/                  the nineteen field types, plus the machinery they share
+├── Field/                  the twenty field types, plus the machinery they share
 ├── Rule/                   conditions, outcomes, and the fluent builder
 ├── Scope/                  where a scope is rooted — schema field, collection row
 ├── Comparison/             how two values are compared
@@ -164,7 +164,7 @@ Shared machinery sits beside them:
 This is the most useful thing to have in your head. Here is a small schema:
 
 ```php
-$schema = new Definition('checkout');
+$schema = new Definition('Australia/Sydney', 'checkout');
 $schema->add(
     $pay = $schema->createEnumField('pay_by', ['card', 'invoice']),
     $card = $schema->createCreditCardField('card')->makeOptional(),
@@ -452,7 +452,7 @@ each. That is where the invariants live.
 | `ExceptionTest` | nothing throws a generic exception |
 
 **If you add a field type, you add a row to several of these.** That is the point: a new field
-cannot quietly disagree with the other nineteen.
+cannot quietly disagree with the other twenty.
 
 ### Writing a test
 

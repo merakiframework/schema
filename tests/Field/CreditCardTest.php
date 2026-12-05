@@ -12,6 +12,7 @@ use Brick\DateTime\Clock\SystemClock;
 use Brick\DateTime\LocalDate;
 use Brick\DateTime\LocalTime;
 use Brick\DateTime\TimeZone;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,7 +33,7 @@ final class CreditCardTest extends FieldTestCase
 	{
 		// Pinned, so nothing here depends on when the suite runs. Every card field holds a clock —
 		// `expiryWithinReach` asks the calendar whether or not expiry is being enforced.
-		return new CreditCard(new FieldName('card'), self::clockAt(self::TODAY));
+		return new CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), self::clockAt(self::TODAY));
 	}
 
 	/** A field that also refuses a card that has already expired. */
@@ -333,7 +334,7 @@ final class CreditCardTest extends FieldTestCase
 		//
 		// A field given none falls back to a SystemClock, which is stateless and therefore safe
 		// on a definition shared across requests.
-		$field = new CreditCard(new FieldName('card'));
+		$field = new CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'));
 
 		$this->assertInstanceOf(SystemClock::class, $field->clock);
 	}
@@ -342,7 +343,7 @@ final class CreditCardTest extends FieldTestCase
 	public function a_schema_can_declare_the_clock_instead(): void
 	{
 		// Built once for every field the schema makes, the same shape as `for()`.
-		$schema = new Definition('checkout', clock: self::clockAt(self::TODAY));
+		$schema = new Definition('UTC', 'checkout', clock: self::clockAt(self::TODAY));
 
 		$this->assertSame(self::TODAY, (string) $schema->createCreditCardField('card')->determineToday());
 	}

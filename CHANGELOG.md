@@ -10,6 +10,182 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### symfony/filesystem moves past CVE-2026-135803
+
+`669d8850` · 2026-12-05
+
+The security-advisories job has been red on main since the weekly run of
+9 November: symfony/filesystem below 8.1.11 treats any prefix before "://"
+as a root. It is a dev dependency, reached through php-cs-fixer, so no
+installed library was exposed -- but the job gates every pull request.
+
+Updated within 8.1 only, 8.1.6 to 8.1.13, rather than to the 8.2 an
+unconstrained update picks. php-cs-fixer runs clean over the whole tree on
+the new version.
+
+### The reader names what it raises, not the marker interface
+
+`30967f4e` · 2026-12-05
+
+PHPStan refuses `@throws \Meraki\Schema\Exception`: the marker is an
+interface that does not extend Throwable, so it is not a type a method can
+throw. Reader::read() now lists the exceptions a schema built in code would
+raise -- InvalidConfiguration, InvalidDefault, InvalidRule -- beside
+MalformedDocument for what only a document can get wrong.
+
+### Update history
+
+`5691b385` · 2026-12-05
+
+### A schema's time zone comes first
+
+`428d4424` · 2026-12-05
+
+The zone is required, and nothing about a schema is settled without it:
+"has this card expired" has no answer until somebody says where. So it is
+the first argument rather than the second.
+
+    new Definition('Australia/Sydney', 'checkout')
+
+Every construction is swapped, and the README and UPGRADING say "first".
+The document is unchanged; only the PHP argument order moved.
+
+A CreditCard built directly still takes its name first, like every field.
+
+### Update history
+
+`c745cbc3` · 2026-12-05
+
+### A schema says which time zone its days are counted in, and has to
+
+`a99176b7` · 2026-12-05
+
+"Has this card expired" depends on what day it is, and at one instant it
+is two different days depending on where you stand. Counting in UTC was a
+choice nobody made: it called a card expired in New York on the evening of
+its last valid day, and valid in Sydney the morning after.
+
+Definition takes the zone as its second argument, with no default, so
+nobody gets UTC by not choosing. A CreditCard counts days in it -- the
+schema's, when the schema builds the card -- and one built directly takes a
+TimeZoneRegion too. The zone is written in every document as "timeZone"
+and required there, so a card read from a document is judged against the
+same day whatever machine reads it. The clock still is not written: it is
+where *now* comes from on one machine.
+
+A zone is a region named as the time zone database names it. An offset is
+refused, because +10:00 is right for only half the year where daylight
+saving applies -- the same reason a slot is stored as wall-clock time. So
+is a spelling PHP happens to forgive, like australia/sydney, because the
+name travels to readers in other languages; the error gives the database's
+spelling. Calendar and region were considered and left out: every date
+here is ISO 8601, and a region does not name a zone -- Australia has
+several, the United States six.
+
+### Update history
+
+`66862375` · 2026-12-05
+
+### A schema writes itself down as JSON, and reads back the way code builds it
+
+`574232e8` · 2026-12-05
+
+Writing a schema as JSON was meraki/schema-json's job, and that is what let
+it drift: the port stopped working for the whole of 2.0 while nothing in the
+core went red. A format other languages read is a contract, so it belongs to
+the thing making the promise. json_encode($schema) writes a document and
+Json\Reader reads one back.
+
+The format is defined by JSON Schema in merakiframework/schema-spec, and
+every document names the edition it is written to in "$schema" -- the key
+editors already read to validate a JSON file, so the version and the
+definition are one thing. A reader refuses an edition it does not know.
+
+A field writes what was configured and nothing it already was. It is
+compared against a fresh field built from the same constructor arguments,
+by what each value would be written as rather than by identity, and only
+the differences go in. So a password nobody configured writes no minimum,
+and the 8-character floor stays the library's to raise: docs/API.md's
+"baselines do not serialise", made true in one place.
+
+The reader rebuilds through each field's constructor and withers and adds
+each rule through addRule(), so a document cannot describe a field code
+could not build: a minimum below a baseline raises the InvalidConfiguration
+it raises for code. What a wither cannot check -- a key the format does not
+have, a value of the wrong JSON type -- is a MalformedDocument naming the
+path. Unknown types, keys, conditions and outcomes are refused, never
+skipped: a skipped field is a form validated with a field missing.
+
+Nothing beyond the JSON is needed except what is the application's: slot
+sources, found by the id the document carries, and a clock. No network, no
+files, nothing outside the data this library already ships with.
+
+Only the types this library ships have a form. A custom field type raises
+Unwritable when written, so no document exists that a reader could not
+rebuild. Field types are kebab-cased and conditions snake-cased, the
+spellings schema-json and the ROADMAP matcher table published first.
+
+Field, Condition and Outcome extend JsonSerializable, so every
+implementation has to say what it is written as. CODING-STYLE's "the core
+does not serialise" is reversed, and UPGRADING now says plainly that 1.x
+documents do not load as they are, instead of claiming nothing changed.
+
+### Update history
+
+`51ffcbce` · 2026-10-09
+
+### A booking slot is asked about rather than listed
+
+`1d703ec8` · 2026-10-09
+
+A form choosing one of the times on offer had one tool, an Enum of every
+start, and it stops working at the size a booking platform is. Eighteen
+months of fifteen-minute slots for one practitioner is about twelve
+thousand values; they change with every booking, so the definition could
+no longer be built once and shared; and an enum's value is text, so no rule
+could ask whether a slot falls in the holidays. Nothing needs the list:
+validating needs one answer about one value, and a picker needs a week.
+
+Slot holds a Slot\Source -- the application's, over whatever holds its
+slots -- and asks it about the one slot submitted. The definition carries
+the source's SourceId, which is what a port writes down and finds the
+source by, so its size does not depend on how far ahead bookings open. The
+offered slots need not fall on any interval.
+
+"Available" is a constraint and not the shape, unlike Enum: "not a date and
+time" and "not available" are different sentences. Its bound is the source
+id, so a message can say whose slots it was missing from.
+
+A source answers with an enum rather than ?bool, because null reads as "no"
+as easily as "don't know". CannotCheck skips the constraint, which lets the
+form through on an outage. That is the intended trade: the check is advice,
+and the booking is what refuses a slot that has gone -- during an outage or
+in the second between drawing the form and submitting it. A source that
+would rather fail the request throws, and nothing catches it.
+
+One type of slot per field: a day, a date and time, or a time of day. The
+source declares it, because it is what knows what it offers, and the field
+copies it rather than being told twice. A value of another type is
+unreadable, and offeredBy() refuses a source of another type.
+
+Wall-clock time with no zone. 09:40 is 09:40 where the slot happens, which
+is what datetime-local submits; nothing is converted, so rule bounds mean
+what they say, and no booking eighteen months out carries today's offset.
+
+offeredBy() is the one configuration method, and it exists for rules:
+->then($appointment->offeredBy($extended)) switches source on the service
+chosen. A source per practitioner waits on cross-field constraints, since
+one rule per practitioner puts the list back into the definition.
+
+The constraint is timeRelative, which exempts it from the check an authored
+default gets where it is written. The flag's own definition -- the answer
+changes without the field or the value changing -- fits exactly, and asking
+there would put a query in the middle of building a schema.
+
+### Update history
+
+`3b00acd0` · 2026-10-03
+
 ### A missing country names the country box
 
 `d2553989` · 2026-10-03

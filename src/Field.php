@@ -23,7 +23,7 @@ use Meraki\Schema\Field\Constraint;
  *
  * @template AcceptedType of mixed = mixed
  */
-interface Field
+interface Field extends \JsonSerializable
 {
 	/**
 	 * Identifies the field within a schema, and is unique there.
@@ -157,4 +157,13 @@ interface Field
 	 * included. The set is therefore built once and rebuilt by every wither.
 	 */
 	public Constraint\Set $constraints { get; }
+
+	/**
+	 * The field as it is written in a document: its type, its name, what it was built from and
+	 * what was configured — never its baselines. See {@see Json\FieldDocument}.
+	 *
+	 * @return array<string, mixed>
+	 * @throws \Meraki\Schema\Exception\Unwritable if the format does not describe this field
+	 */
+	public function jsonSerialize(): array;
 }

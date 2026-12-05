@@ -6,6 +6,7 @@ namespace Meraki\Schema\Field;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
 use Brick\DateTime\Clock;
+use Brick\DateTime\TimeZoneRegion;
 
 /**
  * Builds fields, for whatever holds them.
@@ -14,7 +15,7 @@ use Brick\DateTime\Clock;
  * its own rules:
  *
  * ```php
- * $schema = new \Meraki\Schema\Definition('signup');
+ * $schema = new \Meraki\Schema\Definition('Australia/Sydney', 'signup');
  *
  * $username = $schema->createTextField('username')->minLengthOf(3);
  * $nickname = $schema->createTextField('nickname')->makeOptional();
@@ -38,7 +39,7 @@ use Brick\DateTime\Clock;
  * same reason {@see Definition} is one — note that those two names are different things, the
  * schema and the trait holding a field's configuration half, and inside this namespace the bare
  * name means the trait. A schema already
- * holds fields, builds rules and validates requests, and nineteen field builders interleaved with
+ * holds fields, builds rules and validates requests, and twenty field builders interleaved with
  * that would bury all three.
  */
 trait BuildsFields
@@ -71,9 +72,19 @@ trait BuildsFields
 	protected Clock $clock;
 
 	/**
+	 * Where days are counted, for the fields that ask what day it is.
+	 *
+	 * Required, and part of the document, because the same instant is a different day in Sydney
+	 * and in New York: a card is good through the last day of its expiry month *somewhere*, and
+	 * a schema says where rather than leaving it to whichever machine reads it. Public to read and
+	 * private to change, like the fields and rules: a schema is built once and shared.
+	 */
+	public private(set) TimeZoneRegion $timeZone;
+
+	/**
 	 * Declares the countries this schema is for, so region-aware fields need not repeat them:
 	 *
-	 *     $schema = (new \Meraki\Schema\Definition('booking'))->for('AU');
+	 *     $schema = (new \Meraki\Schema\Definition('Australia/Sydney', 'booking'))->for('AU');
 	 *     $schema->createAddressField('billing');            // restricted to AU
 	 *     $schema->createPhoneNumberField('mobile');         // ditto
 	 *     $schema->createAddressField('shipping', ['NZ']);   // an explicit list still wins
@@ -115,7 +126,7 @@ trait BuildsFields
 
 	public function createCreditCardField(string $name): CreditCard
 	{
-		return new CreditCard(new FieldName($name), $this->clock);
+		return new CreditCard(new FieldName($name), $this->timeZone, $this->clock);
 	}
 
 	/**
@@ -211,6 +222,17 @@ trait BuildsFields
 	public function createPhoneNumberField(string $name, ?array $allowedCountries = null): PhoneNumber
 	{
 		return new PhoneNumber(new FieldName($name), $allowedCountries ?? $this->defaultCountries);
+	}
+
+	/**
+	 * One of the slots a source is offering. The source is the application's — see
+	 * {@see Slot\Source} — and the field takes its type of slot from it:
+	 *
+	 *     $schema->createSlotField('appointment', $consultations);
+	 */
+	public function createSlotField(string $name, Slot\Source $source): Slot
+	{
+		return new Slot(new FieldName($name), $source);
 	}
 
 	public function createTextField(string $name): Text

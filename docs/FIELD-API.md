@@ -480,8 +480,9 @@ subclass adds readings, never verdicts, which still come from constraints.
 
 ## Not here
 
-- **Serialisation.** The core does not serialise; `meraki/schema-json` does. See
-  [CODING-STYLE.md](CODING-STYLE.md).
+- **Writing a schema down.** `json_encode($schema)` and `Json\Reader`, covered in
+  [API.md](API.md#writing-a-schema-down). A field reaches it through `jsonSerialize()`, which the
+  `Field\Definition` trait supplies.
 - **Validation groups / partial validation.** Discussed as `ValidationScope` in an earlier draft of
   this document and never built. It is a roadmap item, not part of the contract — see
   [ROADMAP.md](ROADMAP.md).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Rule\Condition;
 
 use Meraki\Schema\Field;
+use Meraki\Schema\Json;
 use Meraki\Schema\Rule\Condition;
 use Meraki\Schema\Rule\Scoped;
 use Meraki\Schema\Scope;
@@ -84,5 +85,13 @@ abstract class Emptiness implements Condition, Scoped
 	public function about(Scope $scope): static
 	{
 		return clone($this, ['scope' => $scope]);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return ['type' => Json\Types::ofCondition($this), 'scope' => (string) $this->scope];
 	}
 }

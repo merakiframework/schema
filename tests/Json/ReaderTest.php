@@ -1,0 +1,285 @@
+<?php
+declare(strict_types=1);
+
+namespace Meraki\Schema\Json;
+
+use Meraki\Schema\Exception\InvalidConfiguration;
+use Meraki\Schema\Exception\MalformedDocument;
+use Meraki\Schema\Field;
+use Meraki\Schema\Field\Slot\FixedSource;
+use Meraki\Schema\Field\Slot\Type;
+use Brick\DateTime\Clock\FixedClock;
+use Brick\DateTime\Instant;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A document is data from somewhere else, so the reader trusts none of it.
+ *
+ * Every field is rebuilt through its own constructor and withers, so a document cannot describe a
+ * field that code could not have built. Everything the withers cannot check — a key nobody
+ * defined, a value of the wrong JSON type, a type the format does not have — is refused before a
+ * wither is called, as a {@see MalformedDocument} saying where.
+ */
+#[Group('json')]
+#[CoversClass(Reader::class)]
+#[CoversClass(Read::class)]
+#[CoversClass(MalformedDocument::class)]
+final class ReaderTest extends TestCase
+{
+	/**
+	 * @param list<array<string, mixed>> $fields
+	 * @param list<array<string, mixed>> $rules
+	 */
+	private static function document(array $fields, array $rules = []): string
+	{
+		return (string) json_encode([
+			'$schema' => Version::V1->value,
+			'name' => 'test',
+			'timeZone' => 'UTC',
+			'fields' => $fields,
+			'rules' => $rules,
+		]);
+	}
+
+	#[Test]
+	public function it_reads_a_schema(): void
+	{
+		$schema = (new Reader())->read(self::document([
+			['type' => 'text', 'name' => 'username', 'minLength' => 3],
+		]));
+
+		$this->assertSame('test', (string) $schema->name);
+		$this->assertSame(3, $schema->fields->getByName('username')->minLength);
+	}
+
+	/** @return iterable<string, array{string}> */
+	public static function documentsThatAreNotSchemas(): iterable
+	{
+		yield 'not JSON' => ['{"name": '];
+		yield 'not an object' => ['["a"]'];
+		yield 'no version' => ['{"name": "test", "timeZone": "UTC", "fields": [], "rules": []}'];
+		yield 'a version this library does not read' => [
+			'{"$schema": "https://example.test/v9.json", "name": "test", "timeZone": "UTC", "fields": [], "rules": []}',
+		];
+		yield 'a key the format does not have' => [
+			'{"$schema": "' . Version::V1->value . '", "name": "test", "timeZone": "UTC", "fields": [], "rules": [], "extra": 1}',
+		];
+		yield 'no name' => ['{"$schema": "' . Version::V1->value . '", "timeZone": "UTC", "fields": [], "rules": []}'];
+		yield 'no time zone' => ['{"$schema": "' . Version::V1->value . '", "name": "t", "fields": [], "rules": []}'];
+		yield 'fields that are not a list' => [
+			'{"$schema": "' . Version::V1->value . '", "name": "t", "timeZone": "UTC", "fields": {}, "rules": []}',
+		];
+	}
+
+	#[Test]
+	#[DataProvider('documentsThatAreNotSchemas')]
+	public function it_refuses_a_document_that_is_not_a_schema(string $json): void
+	{
+		$this->expectException(MalformedDocument::class);
+
+		(new Reader())->read($json);
+	}
+
+	/**
+	 * Unknown types are refused outright rather than skipped or guessed at. The format describes
+	 * every type there is, so one it does not describe is a document from somewhere else.
+	 */
+	#[Test]
+	public function it_refuses_a_field_type_the_format_does_not_describe(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('parcel-weight');
+
+		(new Reader())->read(self::document([['type' => 'parcel-weight', 'name' => 'weight']]));
+	}
+
+	#[Test]
+	public function it_refuses_a_property_the_field_does_not_have(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('minValue');
+
+		(new Reader())->read(self::document([['type' => 'text', 'name' => 'username', 'minValue' => 3]]));
+	}
+
+	#[Test]
+	public function it_refuses_a_value_of_the_wrong_json_type(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('/fields/0/minLength');
+
+		(new Reader())->read(self::document([['type' => 'text', 'name' => 'username', 'minLength' => '3']]));
+	}
+
+	/**
+	 * Well formed, and something the field itself refuses. The reader does not repeat the field's
+	 * checks; it calls the wither, which raises exactly what it raises for code.
+	 */
+	#[Test]
+	public function it_refuses_what_the_field_would_refuse_in_code(): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+
+		(new Reader())->read(self::document([['type' => 'password', 'name' => 'secret', 'minLength' => 4]]));
+	}
+
+	/**
+	 * One bound said two ways. Replaying both withers would keep whichever came second and say
+	 * nothing about the first.
+	 */
+	#[Test]
+	public function it_refuses_both_an_inclusive_and_an_exclusive_lower_bound(): void
+	{
+		$this->expectException(MalformedDocument::class);
+
+		(new Reader())->read(self::document([
+			['type' => 'date', 'name' => 'starts', 'from' => '2026-01-01', 'after' => '2026-01-01'],
+		]));
+	}
+
+	#[Test]
+	public function a_slot_is_rebuilt_with_the_source_its_id_names(): void
+	{
+		$source = FixedSource::named('consults', Type::DateTime, '2026-10-13T09:40');
+
+		$schema = (new Reader(sources: [$source]))->read(self::document([
+			['type' => 'slot', 'name' => 'appointment', 'source' => 'consults', 'slotType' => 'date-time'],
+		]));
+
+		$this->assertSame($source, $schema->fields->getByName('appointment')->source);
+	}
+
+	#[Test]
+	public function it_refuses_a_slot_whose_source_it_was_not_given(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('consults');
+
+		(new Reader())->read(self::document([
+			['type' => 'slot', 'name' => 'appointment', 'source' => 'consults', 'slotType' => 'date-time'],
+		]));
+	}
+
+	/**
+	 * A reader in another language takes the type from the document. If the source here offers
+	 * something else, the two would validate different things under one name.
+	 */
+	#[Test]
+	public function it_refuses_a_slot_type_its_source_does_not_offer(): void
+	{
+		$this->expectException(MalformedDocument::class);
+
+		(new Reader(sources: [FixedSource::named('consults', Type::Time)]))->read(self::document([
+			['type' => 'slot', 'name' => 'appointment', 'source' => 'consults', 'slotType' => 'date-time'],
+		]));
+	}
+
+	#[Test]
+	public function two_sources_cannot_share_an_id(): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+
+		new Reader(sources: [FixedSource::named('consults', Type::Time), FixedSource::named('consults', Type::Date)]);
+	}
+
+	/**
+	 * The clock is not part of a document — it is where *now* comes from on this machine — so the
+	 * reader is handed one, as a schema is.
+	 */
+	#[Test]
+	public function a_card_is_judged_against_the_readers_clock(): void
+	{
+		$clock = new FixedClock(Instant::of(1_900_000_000));
+
+		$schema = (new Reader(clock: $clock))->read(self::document([
+			['type' => 'credit-card', 'name' => 'card', 'mustExpireInFuture' => true],
+		]));
+
+		$card = $schema->fields->getByName('card');
+
+		$this->assertInstanceOf(Field\CreditCard::class, $card);
+		$this->assertSame($clock, $card->clock);
+	}
+
+	/**
+	 * Read as code would take it, so a zone the time zone database does not name is refused the
+	 * same way.
+	 */
+	#[Test]
+	public function it_refuses_a_time_zone_that_is_not_a_region(): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+
+		(new Reader())->read(str_replace('"UTC"', '"+10:00"', self::document([])));
+	}
+
+	/**
+	 * The zone is the document's, so a card read from it counts days where the schema is, whatever
+	 * machine reads it.
+	 */
+	#[Test]
+	public function a_card_counts_days_in_the_documents_time_zone(): void
+	{
+		$json = str_replace('"UTC"', '"Australia/Sydney"', self::document([
+			['type' => 'credit-card', 'name' => 'card'],
+		]));
+
+		$card = (new Reader())->read($json)->fields->getByName('card');
+
+		$this->assertInstanceOf(Field\CreditCard::class, $card);
+		$this->assertSame('Australia/Sydney', $card->timeZone->getId());
+	}
+
+	#[Test]
+	public function it_refuses_a_condition_the_format_does_not_describe(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('is_roughly');
+
+		(new Reader())->read(self::document(
+			[['type' => 'number', 'name' => 'age'], ['type' => 'text', 'name' => 'flag', 'optional' => true]],
+			[[
+				'when' => ['type' => 'is_roughly', 'scope' => '#/fields/age/value', 'expected' => 18],
+				'then' => [['action' => 'ignore', 'field' => '#/fields/flag']],
+			]],
+		));
+	}
+
+	#[Test]
+	public function it_refuses_an_outcome_the_format_does_not_describe(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('delete');
+
+		(new Reader())->read(self::document(
+			[['type' => 'number', 'name' => 'age'], ['type' => 'text', 'name' => 'flag', 'optional' => true]],
+			[[
+				'when' => ['type' => 'equals', 'scope' => '#/fields/age/value', 'expected' => 18],
+				'then' => [['action' => 'delete', 'field' => '#/fields/flag']],
+			]],
+		));
+	}
+
+	/**
+	 * A rule's change goes through the target field's own withers too, so a document cannot make
+	 * a rule do what no author could have written.
+	 */
+	#[Test]
+	public function a_rule_cannot_change_what_no_wither_changes(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('cases');
+
+		(new Reader())->read(self::document(
+			[['type' => 'number', 'name' => 'age'], ['type' => 'enum', 'name' => 'size', 'cases' => ['s', 'm']]],
+			[[
+				'when' => ['type' => 'equals', 'scope' => '#/fields/age/value', 'expected' => 18],
+				'then' => [['action' => 'reconfigure', 'field' => '#/fields/size', 'changes' => ['cases' => ['xl']]]],
+			]],
+		));
+	}
+}

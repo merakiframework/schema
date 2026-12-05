@@ -5,6 +5,7 @@ namespace Meraki\Schema\Rule\Condition;
 
 use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Field;
+use Meraki\Schema\Json;
 use Meraki\Schema\Scope;
 
 /**
@@ -58,5 +59,17 @@ final class Matches extends Textual
 		}
 
 		return false;
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'type' => Json\Types::ofCondition($this),
+			'scope' => (string) $this->scope,
+			'pattern' => $this->pattern,
+		];
 	}
 }

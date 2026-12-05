@@ -12,7 +12,7 @@ use Brick\DateTime\Clock;
 use Brick\DateTime\Clock\SystemClock;
 use Brick\DateTime\Instant;
 use Brick\DateTime\LocalDate;
-use Brick\DateTime\TimeZone;
+use Brick\DateTime\TimeZoneRegion;
 use Closure;
 use SensitiveParameter;
 
@@ -42,6 +42,13 @@ use SensitiveParameter;
  * stateless and safe to share, whereas reading the date once into a property would be the
  * shared-mutable-state defect all over again — and would start rejecting valid cards the day after
  * the schema was built.
+ *
+ * ### Why it holds a time zone
+ *
+ * A clock gives an instant, and an instant is two different days depending on where you stand: the
+ * evening of a card's last valid day in New York is already the next morning in UTC. So the field
+ * counts days in a zone it was given — the schema's, when the schema builds it — and there is no
+ * default, because a default is a choice of zone nobody made.
  *
  * @extends AtomicField<array<string, mixed>|Value|null>
  */
@@ -87,19 +94,27 @@ final readonly class CreditCard extends AtomicField
 	 */
 	public Clock $clock;
 
+	/**
+	 * Where days are counted, so that "today" is the day it is for the people the schema is for.
+	 */
+	public TimeZoneRegion $timeZone;
+
 	public function __construct(
 		public FieldName $name,
+		TimeZoneRegion $timeZone,
 		?Clock $clock = null,
 	) {
 		parent::__construct();
 
 		$this->mustExpireInFuture = self::initially(false);
+		$this->timeZone = $timeZone;
 		$this->clock = $clock ?? new SystemClock();
 		$this->constraints = $this->defineConstraints();
 	}
 
 	/**
-	 * Requires the card not to have expired already, judged against this field's clock.
+	 * Requires the card not to have expired already, judged against this field's clock in its time
+	 * zone.
 	 *
 	 * Off by default: a form capturing a card for later reference is not the same as one about to
 	 * charge it.
@@ -182,14 +197,14 @@ final readonly class CreditCard extends AtomicField
 	}
 
 	/**
-	 * Asks this field's clock what today is.
+	 * Asks this field's clock what today is, where the field counts days.
 	 *
 	 * A method rather than a property because the answer can change between two reads — which is
 	 * the whole reason a clock is held instead of a date. Named to say it goes and finds out.
 	 */
 	public function determineToday(): LocalDate
 	{
-		return LocalDate::now(TimeZone::utc(), $this->clock);
+		return LocalDate::now($this->timeZone, $this->clock);
 	}
 
 	protected function evaluatedAt(): Instant

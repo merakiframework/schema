@@ -259,6 +259,14 @@ trait Definition
 	}
 
 	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return \Meraki\Schema\Json\FieldDocument::of($this);
+	}
+
+	/**
 	 * What this field would actually validate: the parsed value, or `null`.
 	 *
 	 * **Always valid, or nothing.** It used to hand back the submitted input when that could not be

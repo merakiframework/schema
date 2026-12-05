@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Rule\Condition;
 
 use Meraki\Schema\Field;
+use Meraki\Schema\Json;
 use Meraki\Schema\Rule\Condition;
 use Meraki\Schema\Rule\ConditionGroup;
 
@@ -48,5 +49,13 @@ final readonly class AllOf implements ConditionGroup
 			$scopes = array_merge($scopes, $condition->getScopes());
 		}
 		return $scopes;
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return ['type' => Json\Types::ofCondition($this), 'conditions' => $this->conditions];
 	}
 }

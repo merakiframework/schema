@@ -14,7 +14,7 @@ use Meraki\Schema\FieldResult;
 // Run it with a terminal attached and it prompts. Run it without one (as CI does) and it plays
 // a scripted set of answers instead, so the example is still exercised rather than skipped.
 
-$schema = new Definition('signup');
+$schema = new Definition('Australia/Sydney', 'signup');
 
 $schema->add(
 	$schema->createNameField('name'),

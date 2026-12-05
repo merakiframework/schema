@@ -46,7 +46,7 @@ final class DefinitionInputTest extends TestCase
 		// Mirrors the real-world schema: a required field plus an omitted
 		// optional one. This produces a mix of passed + skipped results, which
 		// SchemaValidationResult must report as Passed rather than crashing.
-		$schema = new Definition('create-person');
+		$schema = new Definition('UTC', 'create-person');
 		$schema->add($schema->createNameField('name')->minLengthOf(1)->maxLengthOf(255));
 		$schema->add($schema->createDateField('dateOfBirth')->from('1900-01-01')->until('2010-01-01')->makeOptional());
 
@@ -65,7 +65,7 @@ final class DefinitionInputTest extends TestCase
 	#[Test]
 	public function it_resets_conditional_rule_effects_between_validations(): void
 	{
-		$schema = new Definition('contact');
+		$schema = new Definition('UTC', 'contact');
 		$schema->add($schema->createBooleanField('has_phone'));
 		$schema->add($schema->createTextField('phone')->makeOptional());
 		$schema->addRule($schema->when('has_phone')->equals(true)->then($schema->fields->getByName('phone')->makeRequired()));
@@ -82,7 +82,7 @@ final class DefinitionInputTest extends TestCase
 	#[Test]
 	public function declarative_rule_can_ignore_a_field_when_a_not_equals_condition_holds(): void
 	{
-		$schema = new Definition('booking');
+		$schema = new Definition('UTC', 'booking');
 		$schema->add($schema->createEnumField('vehicle', ['school', 'own']));
 		$schema->add($schema->createEnumField('transmission', ['automatic', 'manual'])->makeOptional());
 		// transmission only matters for a school vehicle: otherwise make it optional AND ignore
@@ -101,7 +101,7 @@ final class DefinitionInputTest extends TestCase
 
 	private function createPersonSchema(): Definition
 	{
-		$schema = new Definition('create-person');
+		$schema = new Definition('UTC', 'create-person');
 		$schema->add($schema->createNameField('name')->minLengthOf(1)->maxLengthOf(255));
 
 		return $schema;

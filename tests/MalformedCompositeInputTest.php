@@ -37,7 +37,7 @@ final class MalformedCompositeInputTest extends TestCase
 
 	private function schema(): Definition
 	{
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createMoneyField('price', ['AUD' => 2]));
 		$schema->add($schema->createAddressField('billing', ['AU']));
 		$schema->add($schema->createCreditCardField('card'));
@@ -88,7 +88,7 @@ final class MalformedCompositeInputTest extends TestCase
 	public function an_optional_composite_still_fails_on_unusable_input(): void
 	{
 		// Optional excuses an absent value, never a bad one.
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createMoneyField('price', ['AUD' => 2])->makeOptional());
 
 		$this->assertTrue($schema->validate((object)['price' => 'not-an-array'])->anyFailed());
@@ -97,7 +97,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function an_optional_composite_left_out_is_still_skipped(): void
 	{
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createMoneyField('price', ['AUD' => 2])->makeOptional());
 
 		$this->assertFalse($schema->validate((object)[])->anyFailed());
@@ -106,7 +106,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function a_list_where_an_item_is_unusable_fails(): void
 	{
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createCollectionField('items', $schema->createTextField('sku')));
 
 		$this->assertTrue($schema->validate((object)['items' => ['not-an-item']])->anyFailed());
@@ -128,7 +128,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function an_object_is_still_accepted(): void
 	{
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createMoneyField('price', ['AUD' => 2]));
 
 		$this->assertFalse($schema->validate((object)['price' => (object) ['amount' => '99.95', 'currency' => 'AUD']])->anyFailed());
@@ -137,7 +137,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function the_failure_is_reported_against_the_field_itself(): void
 	{
-		$schema = new Definition('checkout');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createMoneyField('price', ['AUD' => 2]));
 
 		$resolved = $schema->validate((object)['price' => 'not-an-array'])->forField('price');
@@ -189,7 +189,7 @@ final class MalformedCompositeInputTest extends TestCase
 		string $part,
 		string $constraint,
 	): void {
-		$schema = new Definition('s');
+		$schema = new Definition('UTC', 's');
 		$schema->add($make($schema));
 
 		$without = $complete;
@@ -250,7 +250,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[DataProvider('recordFields')]
 	public function an_optional_field_is_skipped_rather_than_missing(callable $make): void
 	{
-		$schema = new Definition('s');
+		$schema = new Definition('UTC', 's');
 		$schema->add($make($schema)->makeOptional());
 
 		foreach ([(object) [], (object) ['f' => null]] as $payload) {
@@ -280,7 +280,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[DataProvider('recordsWithAStrayKey')]
 	public function a_key_the_value_does_not_declare_stops_the_request(callable $make, array $complete, string $stray): void
 	{
-		$schema = new Definition('s');
+		$schema = new Definition('UTC', 's');
 		$schema->add($make($schema));
 
 		// The same payload without it reads, so the stray key is what this is about.
@@ -298,7 +298,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function a_stray_key_stops_a_resolve_as_well(): void
 	{
-		$schema = new Definition('s');
+		$schema = new Definition('UTC', 's');
 		$schema->add($schema->createMoneyField('f', ['AUD' => 2]));
 
 		$this->expectException(BrokenInputContract::class);
@@ -312,7 +312,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function the_refusal_names_the_keys_it_did_not_accept(): void
 	{
-		$schema = new Definition('s');
+		$schema = new Definition('UTC', 's');
 		$schema->add($schema->createMoneyField('f', ['AUD' => 2]));
 
 		try {
@@ -376,7 +376,7 @@ final class MalformedCompositeInputTest extends TestCase
 	#[Test]
 	public function a_raw_php_upload_is_not_a_file(): void
 	{
-		$schema = new Definition('s');
+		$schema = new Definition('UTC', 's');
 		$schema->add($schema->createFileField('f'));
 
 		$this->expectException(BrokenInputContract::class);

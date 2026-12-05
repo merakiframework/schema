@@ -8,6 +8,7 @@ use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
 use Brick\DateTime\Clock\FixedClock;
 use Brick\DateTime\Instant;
+use Brick\DateTime\TimeZoneRegion;
 use Brick\DateTime\ZonedDateTime;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Group;
@@ -44,7 +45,7 @@ final class ClockTest extends TestCase
 	public function a_schema_declares_the_clock_its_fields_inherit(): void
 	{
 		// The same shape as Definition::for() — declared once, inherited by fields added after.
-		$schema = new Definition('checkout', clock: $this->fixed());
+		$schema = new Definition('UTC', 'checkout', clock: $this->fixed());
 		$schema->add($schema->createCreditCardField('card')->mustExpireInFuture());
 
 		// Instants are compared as instants, not as strings: Brick omits zero seconds, so
@@ -59,7 +60,7 @@ final class ClockTest extends TestCase
 	public function cloning_the_schema_preserves_the_clock(): void
 	{
 		$clock = $this->fixed();
-		$schema = (new Definition('checkout', clock: $clock))->for('AU');
+		$schema = (new Definition('UTC', 'checkout', clock: $clock))->for('AU');
 
 		// should always be a shallow copy, not a deep one: the author of the
 		// copy should get the same clock and country defaults as the original
@@ -76,7 +77,7 @@ final class ClockTest extends TestCase
 	#[Test]
 	public function a_field_may_override_the_schemas_clock(): void
 	{
-		$card = new Field\CreditCard(new FieldName('card'), clock: $this->fixed('2030-01-01T00:00:00Z'));
+		$card = new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed('2030-01-01T00:00:00Z'));
 
 		$this->assertTrue(
 			self::instant('2030-01-01T00:00:00Z')->isEqualTo($card->resolve((object)[])->evaluatedAt),
@@ -88,7 +89,7 @@ final class ClockTest extends TestCase
 	{
 		// Which makes a verdict reproducible: the same input and the same instant give the
 		// same answer, whenever the question is asked again.
-		$card = new Field\CreditCard(new FieldName('card'), clock: $this->fixed());
+		$card = new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed());
 
 		$resolved = $card->validate((object) [
 			'name' => 'K Miller',
@@ -103,7 +104,7 @@ final class ClockTest extends TestCase
 	#[Test]
 	public function an_expiry_in_the_past_fails_against_the_clock(): void
 	{
-		$card = (new Field\CreditCard(new FieldName('card'), clock: $this->fixed()))
+		$card = (new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed()))
 			->mustExpireInFuture();
 
 		$failed = $card->validate((object) [
@@ -130,10 +131,10 @@ final class ClockTest extends TestCase
 			'security_code' => '936',
 		];
 
-		$before = (new Field\CreditCard(new FieldName('card'), clock: $this->fixed('2026-01-01T00:00:00Z')))
+		$before = (new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed('2026-01-01T00:00:00Z')))
 			->mustExpireInFuture();
 
-		$after = (new Field\CreditCard(new FieldName('card'), clock: $this->fixed('2031-01-01T00:00:00Z')))
+		$after = (new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed('2031-01-01T00:00:00Z')))
 			->mustExpireInFuture();
 
 		$this->assertFalse($before->validate($submitted)->forConstraint('expiryInFuture')->failed());
@@ -146,7 +147,7 @@ final class ClockTest extends TestCase
 		// Defaults are checked when declared, but that cannot hold here: the answer changes
 		// with the calendar, so a default valid at boot would fail years later without
 		// anything having been edited. The carve-out is deliberate.
-		$card = new Field\CreditCard(new FieldName('card'), clock: $this->fixed());
+		$card = new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed());
 
 		$card->mustExpireInFuture()->defaultsTo((object) [
 			'name' => 'K Miller',
@@ -163,7 +164,7 @@ final class ClockTest extends TestCase
 	{
 		// Cards are issued three to five years ahead, so 2099 is a slip rather than a card.
 		// A baseline ceiling, not configuration.
-		$card = new Field\CreditCard(new FieldName('card'), clock: $this->fixed());
+		$card = new Field\CreditCard(new FieldName('card'), TimeZoneRegion::of('UTC'), clock: $this->fixed());
 
 		$failed = $card->validate((object) [
 			'name' => 'K Miller',

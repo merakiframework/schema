@@ -44,7 +44,7 @@ function report(string $label, SchemaValidationResult $result): void
 // carries the same list without repeating it. It says which countries are allowed — the address
 // still has to name the one it is in, the way an amount of money has to name its currency.
 
-$schema = new Definition('booking');
+$schema = new Definition('Australia/Sydney', 'booking');
 
 $hasLogBook = $schema->createBooleanField('has_log_book')->defaultsTo(true);
 $timeCompleted = $schema->createDurationField('log_book_time_completed')
