@@ -38,7 +38,9 @@
         "phpunit/phpunit": "^11.3",
         "phpstan/phpstan": "^2.2",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "phpstan/phpstan-strict-rules": "^2.0"
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "meraki/schema-spec": "^1.0",
+        "opis/json-schema": "^2.6"
     },
     "suggest": {
         "meraki/schema-html": "Render a schema as an HTML form, normalize request input, and produce validation messages"

@@ -5,8 +5,8 @@ namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Definition;
 use Meraki\Schema\Field;
-use Composer\InstalledVersions;
 use Brick\DateTime\TimeZoneRegion;
+use Composer\InstalledVersions;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\CoversNothing;
