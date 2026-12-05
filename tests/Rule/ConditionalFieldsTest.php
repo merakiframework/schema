@@ -56,7 +56,7 @@ final class ConditionalFieldsTest extends TestCase
 	 */
 	private function contactSchema(): Definition
 	{
-		$schema = new Definition('contact', 'UTC');
+		$schema = new Definition('UTC', 'contact');
 
 		$method = $schema->createEnumField('contact_method', ['email', 'phone']);
 		$email = $schema->createEmailAddressField('email_address');
@@ -108,7 +108,7 @@ final class ConditionalFieldsTest extends TestCase
 	public function a_camel_case_field_name_is_targeted_verbatim(): void
 	{
 		// Names are matched exactly, with no case conversion anywhere along the path.
-		$schema = new Definition('contact', 'UTC');
+		$schema = new Definition('UTC', 'contact');
 		$method = $schema->createEnumField('contactMethod', ['email', 'phone']);
 		$email = $schema->createEmailAddressField('emailAddress');
 
@@ -126,7 +126,7 @@ final class ConditionalFieldsTest extends TestCase
 	#[Test]
 	public function every_condition_must_hold_for_an_all_of_rule(): void
 	{
-		$schema = new Definition('booking', 'UTC');
+		$schema = new Definition('UTC', 'booking');
 
 		$whoFor = $schema->createEnumField('who_for', ['myself', 'someone_else']);
 		$whoManages = $schema->createEnumField('who_manages', ['organiser', 'participant'])->makeOptional();
@@ -151,7 +151,7 @@ final class ConditionalFieldsTest extends TestCase
 	#[Test]
 	public function any_condition_holding_is_enough_for_an_any_of_rule(): void
 	{
-		$schema = new Definition('booking', 'UTC');
+		$schema = new Definition('UTC', 'booking');
 
 		$staff = $schema->createBooleanField('is_staff')->makeOptional();
 		$member = $schema->createBooleanField('is_member')->makeOptional();
@@ -176,7 +176,7 @@ final class ConditionalFieldsTest extends TestCase
 	{
 		// There would be no answer to which set of outcomes fires, so it is refused where it
 		// is written rather than resolved by some rule nobody would guess.
-		$schema = new Definition('booking', 'UTC');
+		$schema = new Definition('UTC', 'booking');
 		$a = $schema->createBooleanField('a');
 		$b = $schema->createBooleanField('b');
 
@@ -198,7 +198,7 @@ final class ConditionalFieldsTest extends TestCase
 	{
 		// Written as one rule rather than two with hand-inverted conditions, which is the
 		// whole point: there is one condition here, so the branches cannot drift apart.
-		$schema = new Definition('lesson', 'UTC');
+		$schema = new Definition('UTC', 'lesson');
 
 		$hasLogBook = $schema->createBooleanField('has_log_book');
 		$completed = $schema->createTimeField('log_book_time_completed')->makeOptional();
@@ -219,7 +219,7 @@ final class ConditionalFieldsTest extends TestCase
 	{
 		// A consumer asking why a field is optional needs the answer whichever branch gave it,
 		// so an else-branch outcome is still something the rule did.
-		$schema = new Definition('lesson', 'UTC');
+		$schema = new Definition('UTC', 'lesson');
 
 		$hasLogBook = $schema->createBooleanField('has_log_book');
 		$completed = $schema->createTimeField('log_book_time_completed');
@@ -248,7 +248,7 @@ final class ConditionalFieldsTest extends TestCase
 	{
 		// What the closure-configurator form made impossible: a rule that exists as a value,
 		// so it can be held, passed around, or built somewhere else entirely.
-		$schema = new Definition('signup', 'UTC');
+		$schema = new Definition('UTC', 'signup');
 		$username = $schema->createTextField('username');
 		$nickname = $schema->createTextField('nickname')->makeOptional();
 
@@ -267,7 +267,7 @@ final class ConditionalFieldsTest extends TestCase
 	#[Test]
 	public function a_rule_that_says_nothing_should_happen_is_refused(): void
 	{
-		$schema = new Definition('signup', 'UTC');
+		$schema = new Definition('UTC', 'signup');
 		$schema->add($schema->createTextField('username'));
 
 		$this->expectException(LogicException::class);
@@ -281,7 +281,7 @@ final class ConditionalFieldsTest extends TestCase
 	{
 		// The then-branch was always checked. An else-branch naming a field that does not
 		// exist has to fail in the same place, or the check has a hole in it.
-		$schema = new Definition('signup', 'UTC');
+		$schema = new Definition('UTC', 'signup');
 		$schema->add($schema->createTextField('username'));
 
 		$this->expectException(InvalidArgumentException::class);
@@ -306,7 +306,7 @@ final class ConditionalFieldsTest extends TestCase
 	#[Test]
 	public function an_outcome_naming_a_field_by_the_wrong_case_is_refused(): void
 	{
-		$schema = new Definition('order', 'UTC');
+		$schema = new Definition('UTC', 'order');
 		$flag = $schema->createTextField('flag');
 		$detail = $schema->createTextField('detail')->makeOptional();
 		$schema->add($flag, $detail);

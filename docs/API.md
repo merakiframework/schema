@@ -49,7 +49,7 @@ The three names line up on purpose: `minLengthOf()` sets `$minLength` and report
 ```php
 use Meraki\Schema\Definition;
 
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
@@ -82,7 +82,7 @@ get wrong.
 A schema declares a region once, and the region-aware fields inherit it:
 
 ```php
-$schema = (new Definition('booking', 'Australia/Sydney'))->for('AU');
+$schema = (new Definition('Australia/Sydney', 'booking'))->for('AU');
 
 $schema->createAddressField('billing');            // restricted to AU
 $schema->createPhoneNumberField('mobile');         // ditto
@@ -400,7 +400,7 @@ and shared across every request after that, so it holds a **source** of the inst
 the schema counts days in:
 
 ```php
-$schema = new Definition('checkout', 'Australia/Sydney', clock: new FixedClock($instant));   // testable
+$schema = new Definition('Australia/Sydney', 'checkout', clock: new FixedClock($instant));   // testable
 $schema->createCreditCardField('card')->mustExpireInFuture();
 ```
 

@@ -11,7 +11,7 @@ use Meraki\Schema\Definition;
 // the collection itself is checked against its own constraints — how many rows, and whether any
 // repeat.
 
-$schema = new Definition('invoice', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'invoice');
 
 $schema->add(
 	$schema->createCollectionField(

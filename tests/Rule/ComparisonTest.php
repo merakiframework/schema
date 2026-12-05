@@ -122,7 +122,7 @@ final class ComparisonTest extends TestCase
 	#[Test]
 	public function a_definition_property_is_compared_as_it_stands(): void
 	{
-		$schema = new Definition('properties', 'UTC');
+		$schema = new Definition('UTC', 'properties');
 		$schema->add($schema->createTextField('nick')->minLengthOf(3), $schema->createTextField('target'));
 		$schema->addRule(
 			$schema->when(PropertyScope::of('nick', 'minLength'))->equals(3)->then($schema->fields->getByName('target')->makeRequired()),
@@ -143,7 +143,7 @@ final class ComparisonTest extends TestCase
 	#[Test]
 	public function null_is_never_read_as_the_fields_default(): void
 	{
-		$schema = new Definition('absence', 'UTC');
+		$schema = new Definition('UTC', 'absence');
 		$schema->add(
 			$schema->createNumberField('qty')->defaultsTo(5),
 			$schema->createTextField('target'),
@@ -160,7 +160,7 @@ final class ComparisonTest extends TestCase
 	#[Test]
 	public function a_comparison_the_field_could_never_satisfy_is_refused_where_it_is_written(): void
 	{
-		$schema = new Definition('dead', 'UTC');
+		$schema = new Definition('UTC', 'dead');
 		$schema->add($schema->createNumberField('age'), $schema->createTextField('licence'));
 
 		$this->expectException(InvalidArgumentException::class);
@@ -172,7 +172,7 @@ final class ComparisonTest extends TestCase
 	#[Test]
 	public function a_dead_comparison_is_found_inside_a_composed_condition(): void
 	{
-		$schema = new Definition('dead-group', 'UTC');
+		$schema = new Definition('UTC', 'dead-group');
 		$schema->add(
 			$schema->createTextField('plan'),
 			$schema->createNumberField('age'),
@@ -197,7 +197,7 @@ final class ComparisonTest extends TestCase
 	#[Test]
 	public function an_expectation_that_will_fail_its_constraints_is_still_allowed(): void
 	{
-		$schema = new Definition('short', 'UTC');
+		$schema = new Definition('UTC', 'short');
 		$schema->add($schema->createTextField('nick')->minLengthOf(3), $schema->createTextField('target'));
 
 		$schema->addRule($schema->when('nick')->equals('xy')->then($schema->fields->getByName('target')->makeRequired()));
@@ -212,7 +212,7 @@ final class ComparisonTest extends TestCase
 	 */
 	private static function schemaComparing(string $build, array $args, mixed $expected, bool $equals): Definition
 	{
-		$schema = new Definition('comparison', 'UTC');
+		$schema = new Definition('UTC', 'comparison');
 		$schema->add($schema->{$build}('subject', ...$args), $schema->createTextField('target'));
 
 		$matcher = $schema->when('subject');

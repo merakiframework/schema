@@ -15,7 +15,7 @@ use Meraki\Schema\ValueScope;
 //     #/fields/shipping/value            the whole value
 //     #/fields/shipping/value/country    one part of it
 
-$schema = new Definition('checkout', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'checkout');
 
 $schema->add(
 	$schema->createAddressField('billing', ['AU', 'NZ']),

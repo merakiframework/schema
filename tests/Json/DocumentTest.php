@@ -34,7 +34,7 @@ final class DocumentTest extends TestCase
 	#[Test]
 	public function a_schema_is_written_as_the_document_other_languages_read(): void
 	{
-		$schema = new Definition('booking', 'Australia/Sydney');
+		$schema = new Definition('Australia/Sydney', 'booking');
 		$standard = FixedSource::named('standard_consult', Type::DateTime);
 		$extended = FixedSource::named('extended_consult', Type::DateTime);
 
@@ -130,7 +130,7 @@ final class DocumentTest extends TestCase
 	#[Test]
 	public function a_comparison_with_another_field_writes_its_scope(): void
 	{
-		$schema = new Definition('shipping', 'UTC');
+		$schema = new Definition('UTC', 'shipping');
 		$schema->add(
 			$billing = $schema->createTextField('billing_postcode'),
 			$schema->createTextField('shipping_postcode'),

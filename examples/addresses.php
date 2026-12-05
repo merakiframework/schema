@@ -15,7 +15,7 @@ use Meraki\Schema\Field\Address\Precision;
 // published format, and the floor only decides how much of it to inherit — so the same field
 // is correct in Australia, Japan and Panama without knowing anything about them.
 
-$schema = new Definition('venues', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'venues');
 
 // The default: a street is required, and a PO box is a perfectly good answer.
 $billing = $schema->createAddressField('billing');
@@ -187,7 +187,7 @@ printf("                        states:   %s\n", implode(', ', array_keys($au->s
 printf("                        QLD is:   %s\n", $au->subdivisions['AU-QLD']);
 
 // A field restricted to one country need not repeat it.
-$delivery = (new Definition('shipping', 'Australia/Sydney'))->createAddressField('delivery', ['AU']);
+$delivery = (new Definition('Australia/Sydney', 'shipping'))->createAddressField('delivery', ['AU']);
 
 printf("\n  delivery (AU only) -> %s\n", implode(', ', $delivery->requirementsFor()['AU']->requiredParts));
 

@@ -74,7 +74,7 @@ final class RepeatedApplicationTest extends TestCase
 
 	private function createSchemaWithAFiringRule(): Definition
 	{
-		$schema = new Definition('test', 'UTC');
+		$schema = new Definition('UTC', 'test');
 		$schema->add($schema->createEnumField('method', ['email', 'phone'])->defaultsTo('phone'));
 		$schema->add($phoneNumber = $schema->createTextField('phone_number')->makeOptional());
 		$schema->addRule(new Rule(

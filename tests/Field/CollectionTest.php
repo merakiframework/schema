@@ -633,7 +633,7 @@ final class CollectionTest extends TestCase
 	#[Test]
 	public function a_template_cannot_hold_two_names_differing_only_by_case(): void
 	{
-		$schema = new Definition('order', 'UTC');
+		$schema = new Definition('UTC', 'order');
 
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage("The template already has a field named 'name'.");

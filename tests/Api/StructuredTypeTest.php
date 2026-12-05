@@ -104,7 +104,7 @@ final class StructuredTypeTest extends TestCase
 		// The important half. A name used to embed the field it came from, so renaming
 		// `billing` to `invoice_address` changed every constraint it emitted and every
 		// message provider matching on them.
-		$schema = new Definition('checkout', 'UTC');
+		$schema = new Definition('UTC', 'checkout');
 		$schema->add($schema->createAddressField('invoice_address', ['AU'])->mustBeVisitable());
 
 		$failed = $schema->validate((object) [
@@ -151,7 +151,7 @@ final class StructuredTypeTest extends TestCase
 		// The template is handed over as fields, not built by a callback. A callback was needed
 		// while a collection prefixed its template's names and so had to build them itself; it
 		// owns its whole value now, exactly as Address and Money do.
-		$schema = new Definition('application', 'UTC');
+		$schema = new Definition('UTC', 'application');
 		$schema->add(
 			$schema->createCollectionField('attachments', $schema->createFileField('file'))
 				->minCountOf(1),
@@ -167,7 +167,7 @@ final class StructuredTypeTest extends TestCase
 	{
 		// What Composite was kept for. Collection holds a template of several fields and
 		// validates each item against all of them.
-		$schema = new Definition('schedule', 'UTC');
+		$schema = new Definition('UTC', 'schedule');
 		$schema->add(
 			$schema->createCollectionField(
 				'sessions',

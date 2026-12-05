@@ -13,7 +13,7 @@ use Meraki\Schema\Exception\IncomparableValues;
 // *private layout* of whatever class a field happens to return. For a third-party class that is
 // not a contract; it is an implementation detail that happens to be visible.
 
-$schema = new Definition('comparisons', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'comparisons');
 
 $schema->add(
 	$schema->createNumberField('qty'),

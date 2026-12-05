@@ -45,7 +45,7 @@ final class ClockTest extends TestCase
 	public function a_schema_declares_the_clock_its_fields_inherit(): void
 	{
 		// The same shape as Definition::for() — declared once, inherited by fields added after.
-		$schema = new Definition('checkout', 'UTC', clock: $this->fixed());
+		$schema = new Definition('UTC', 'checkout', clock: $this->fixed());
 		$schema->add($schema->createCreditCardField('card')->mustExpireInFuture());
 
 		// Instants are compared as instants, not as strings: Brick omits zero seconds, so
@@ -60,7 +60,7 @@ final class ClockTest extends TestCase
 	public function cloning_the_schema_preserves_the_clock(): void
 	{
 		$clock = $this->fixed();
-		$schema = (new Definition('checkout', 'UTC', clock: $clock))->for('AU');
+		$schema = (new Definition('UTC', 'checkout', clock: $clock))->for('AU');
 
 		// should always be a shallow copy, not a deep one: the author of the
 		// copy should get the same clock and country defaults as the original

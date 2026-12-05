@@ -22,7 +22,7 @@ use DateTimeZone;
  * {@see SchemaValidationResult} and leaves this exactly as it was, which is what makes one
  * instance safe to serve every request in a long-running process, concurrently.
  *
- *     $schema = new Definition('signup', 'Australia/Sydney');
+ *     $schema = new Definition('Australia/Sydney', 'signup');
  *     $schema->add($schema->createTextField('username')->minLengthOf(3));
  *
  *     $result = $schema->validate((object) ['username' => 'jo']);
@@ -55,6 +55,9 @@ final class Definition implements \JsonSerializable
 	public readonly FieldName $name;
 
 	/**
+	 * The zone comes first because nothing about a schema is settled without it: "has this card
+	 * expired" has no answer until somebody says where.
+	 *
 	 * @param string|TimeZoneRegion $timeZone where days are counted, named as the time zone database
 	 *        names it — `'Australia/Sydney'`, `'UTC'`. Required: see {@see self::$timeZone}.
 	 * @param Clock|null $clock where *now* comes from for every field this schema builds. A
@@ -64,8 +67,8 @@ final class Definition implements \JsonSerializable
 	 * @throws InvalidConfiguration if the zone is not a region the time zone database names
 	 */
 	public function __construct(
-		string $name,
 		string|TimeZoneRegion $timeZone,
+		string $name,
 		public private(set) Field\Set $fields = new Field\Set(),
 		public private(set) Rule\Set $rules = new Rule\Set(),
 		?Clock $clock = null,

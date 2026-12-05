@@ -14,7 +14,7 @@ final class SchemaDefinitionTest extends TestCase
 	#[Test]
 	public function it_exists(): void
 	{
-		$schema = new Definition('test', 'UTC');
+		$schema = new Definition('UTC', 'test');
 
 		$this->assertInstanceOf(Definition::class, $schema);
 	}
@@ -32,7 +32,7 @@ final class SchemaDefinitionTest extends TestCase
 		// LongLivedProcessTest asserts a clone's validation leaves the original untouched. Neither
 		// would notice a deep copy. This does.
 		// Two fields and a rule, because rules are the only thing that writes to `$fields`.
-		$schema = new Definition('signup', 'UTC');
+		$schema = new Definition('UTC', 'signup');
 		$schema->add($schema->createTextField('username')->minLengthOf(3));
 		$schema->add($schema->createTextField('nickname')->makeOptional());
 		$schema->addRule(

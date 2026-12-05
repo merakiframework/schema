@@ -105,10 +105,10 @@ $schema = new Facade('signup');
 
 // now
 use Meraki\Schema\Definition;
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 ```
 
-One thing about it did change: **it takes a time zone**, as the second argument, and there is no
+One thing about it did change: **it takes a time zone**, as the first argument, and there is no
 default. It is where days are counted — a card is good through the last day of its expiry month,
 and at one instant that day has ended in Sydney and not in New York. `1.x` counted in UTC without
 saying so. Name the region as the time zone database does (`'Australia/Sydney'`, `'UTC'`); an
@@ -141,7 +141,7 @@ $schema->addTextField('username', function (Field\Text $f): void {
 });
 
 // 2.0
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
 );
@@ -156,7 +156,7 @@ Two consequences worth knowing:
   about it, so most schemas now read as a series of `create…` assignments followed by one `add()`.
 
 `Field\Factory` is gone; the schema builds its own fields. `Factory::for('AU')` is now
-`(new Definition('booking', 'Australia/Sydney'))->for('AU')`.
+`(new Definition('Australia/Sydney', 'booking'))->for('AU')`.
 
 A collection takes its template fields directly instead of a closure:
 
@@ -280,7 +280,7 @@ $schema = new Facade('signup', messages: $provider);
 $result = $schema->validate($data, locale: 'en-AU');
 
 // now
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 $result = $schema->validate($data, locale: 'en-AU', messages: $provider);
 ```
 

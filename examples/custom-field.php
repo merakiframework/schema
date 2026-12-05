@@ -150,7 +150,7 @@ namespace Main {
 	use Meraki\Schema\Definition;
 	use Meraki\Schema\FieldName;
 
-	$schema = new Definition('library', 'Australia/Sydney');
+	$schema = new Definition('Australia/Sydney', 'library');
 	$schema->add($isbn = (new Isbn(new FieldName('isbn')))->thirteenDigitsOnly());
 
 	echo 'It behaves like any other field:' . PHP_EOL;

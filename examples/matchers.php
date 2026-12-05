@@ -15,7 +15,7 @@ use Meraki\Schema\Rule\Draft;
 
 /** Builds a fresh schema, hands your fields to a callback, and adds whatever rule it returns. */
 $build = static function (callable $rule): Definition {
-	$schema = new Definition('matchers', 'Australia/Sydney');
+	$schema = new Definition('Australia/Sydney', 'matchers');
 
 	$schema->add(
 		$age = $schema->createNumberField('age')->makeOptional(),

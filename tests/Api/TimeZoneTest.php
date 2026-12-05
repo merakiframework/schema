@@ -36,13 +36,13 @@ final class TimeZoneTest extends TestCase
 	#[Test]
 	public function a_schema_declares_the_zone_its_days_are_counted_in(): void
 	{
-		$this->assertSame('Australia/Sydney', (new Definition('checkout', 'Australia/Sydney'))->timeZone->getId());
+		$this->assertSame('Australia/Sydney', (new Definition('Australia/Sydney', 'checkout'))->timeZone->getId());
 	}
 
 	#[Test]
 	public function a_card_the_schema_builds_counts_days_in_the_schemas_zone(): void
 	{
-		$schema = new Definition('checkout', 'America/New_York');
+		$schema = new Definition('America/New_York', 'checkout');
 
 		$this->assertSame('America/New_York', $schema->createCreditCardField('card')->timeZone->getId());
 	}
@@ -66,7 +66,7 @@ final class TimeZoneTest extends TestCase
 		string $now,
 		ValidationStatus $expected,
 	): void {
-		$schema = new Definition('checkout', $zone, clock: new FixedClock(ZonedDateTime::parse($now)->getInstant()));
+		$schema = new Definition($zone, 'checkout', clock: new FixedClock(ZonedDateTime::parse($now)->getInstant()));
 		$schema->add($schema->createCreditCardField('card')->mustExpireInFuture());
 
 		$verdict = $schema->validate((object) ['card' => (object) [
@@ -100,12 +100,12 @@ final class TimeZoneTest extends TestCase
 	{
 		$this->expectException(InvalidConfiguration::class);
 
-		new Definition('checkout', $zone);
+		new Definition($zone, 'checkout');
 	}
 
 	#[Test]
 	public function utc_is_a_zone_like_any_other_when_it_is_chosen(): void
 	{
-		$this->assertSame('UTC', (new Definition('checkout', 'UTC'))->timeZone->getId());
+		$this->assertSame('UTC', (new Definition('UTC', 'checkout'))->timeZone->getId());
 	}
 }

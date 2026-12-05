@@ -15,7 +15,7 @@ use Brick\DateTime\TimeZoneRegion;
  * its own rules:
  *
  * ```php
- * $schema = new \Meraki\Schema\Definition('signup', 'Australia/Sydney');
+ * $schema = new \Meraki\Schema\Definition('Australia/Sydney', 'signup');
  *
  * $username = $schema->createTextField('username')->minLengthOf(3);
  * $nickname = $schema->createTextField('nickname')->makeOptional();
@@ -84,7 +84,7 @@ trait BuildsFields
 	/**
 	 * Declares the countries this schema is for, so region-aware fields need not repeat them:
 	 *
-	 *     $schema = (new \Meraki\Schema\Definition('booking', 'Australia/Sydney'))->for('AU');
+	 *     $schema = (new \Meraki\Schema\Definition('Australia/Sydney', 'booking'))->for('AU');
 	 *     $schema->createAddressField('billing');            // restricted to AU
 	 *     $schema->createPhoneNumberField('mobile');         // ditto
 	 *     $schema->createAddressField('shipping', ['NZ']);   // an explicit list still wins

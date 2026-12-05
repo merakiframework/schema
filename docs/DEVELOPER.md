@@ -51,7 +51,7 @@ belongs to one request — what was submitted, what each check said — comes ba
 object, and nothing is written back.
 
 ```php
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 $schema->add($schema->createTextField('username')->minLengthOf(3));
 
 $a = $schema->validate((object) ['username' => 'jo']);     // fails
@@ -164,7 +164,7 @@ Shared machinery sits beside them:
 This is the most useful thing to have in your head. Here is a small schema:
 
 ```php
-$schema = new Definition('checkout', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'checkout');
 $schema->add(
     $pay = $schema->createEnumField('pay_by', ['card', 'invoice']),
     $card = $schema->createCreditCardField('card')->makeOptional(),

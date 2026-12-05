@@ -133,7 +133,7 @@ final class RoundTripTest extends TestCase
 	#[DataProvider('configuredFields')]
 	public function a_field_reads_back_as_the_field_it_was(Field $field, mixed $sample): void
 	{
-		$schema = (new Definition('round_trip', 'UTC'))->add($field);
+		$schema = (new Definition('UTC', 'round_trip'))->add($field);
 
 		$read = self::reader()->read((string) json_encode($schema));
 
@@ -148,7 +148,7 @@ final class RoundTripTest extends TestCase
 	#[DataProvider('configuredFields')]
 	public function a_field_read_back_reaches_the_same_verdicts(Field $field, mixed $sample): void
 	{
-		$schema = (new Definition('round_trip', 'UTC'))->add($field);
+		$schema = (new Definition('UTC', 'round_trip'))->add($field);
 		$read = self::reader()->read((string) json_encode($schema));
 
 		$this->assertSame(
@@ -227,7 +227,7 @@ final class RoundTripTest extends TestCase
 
 	private static function ruleSchema(): Definition
 	{
-		$schema = new Definition('rules', 'UTC');
+		$schema = new Definition('UTC', 'rules');
 
 		// Carries a row rule, so every case above also proves a collection's own rules survive.
 		$lines = new Field\Collection(new FieldName('lines'), new Field\Text(new FieldName('sku')));

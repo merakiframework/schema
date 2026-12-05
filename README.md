@@ -23,7 +23,7 @@ and validate input against that description. The core knows nothing about HTTP o
 writes a schema down as a JSON document any language can read back.
 
 ```php
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 
 $schema->add(
     $schema->createEmailAddressField('email'),
@@ -76,7 +76,7 @@ composer require meraki/schema
 ```php
 use Meraki\Schema\Definition;
 
-$schema = new Definition('contact_form', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'contact_form');
 
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
@@ -86,7 +86,7 @@ $schema->add(
 
 Three things to know straight away, because all three are unusual and all three are deliberate.
 
-**A schema says where it is.** The second argument is the time zone its days are counted in, named
+**A schema says where it is.** The first argument is the time zone its days are counted in, named
 as the time zone database names it — `'Australia/Sydney'`, `'UTC'`. It is required because the
 same instant is a different day in Sydney and in New York, so "has this card expired" has no answer
 until somebody says where. Nothing picks UTC for you.
@@ -224,7 +224,7 @@ $schema->add(
 Declare a region once and the region-aware fields inherit it:
 
 ```php
-$schema = (new Definition('booking', 'Australia/Sydney'))->for('AU');
+$schema = (new Definition('Australia/Sydney', 'booking'))->for('AU');
 $schema->createAddressField('billing');      // restricted to AU
 $schema->createPhoneNumberField('mobile');   // ditto
 ```
@@ -304,7 +304,7 @@ $result->forField('participant_name')->wasAlteredByRule();   // true
 A schema is a definition and nothing per-request touches it, so one instance serves many requests:
 
 ```php
-$schema = new Definition('signup', 'Australia/Sydney');    // built once, at boot
+$schema = new Definition('Australia/Sydney', 'signup');    // built once, at boot
 // ...
 $alice = $schema->validate($a);    // two requests, in any order,
 $mallory = $schema->validate($b);  // interleaved or not

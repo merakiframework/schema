@@ -15,7 +15,7 @@ use Meraki\Schema\Message\Mf2\Mf2Provider;
 
 $provider = Mf2Provider::fromPackage('meraki/schema-language-english');
 
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 $schema->add($schema->createAddressField('billing', ['AU']));
 
 $result = $schema->validate($data, locale: 'en-AU', messages: $provider);

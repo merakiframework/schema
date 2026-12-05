@@ -97,8 +97,8 @@ final readonly class Reader
 		}
 
 		$schema = new Definition(
-			Read::stringIn($document, 'name', ''),
 			Read::stringIn($document, 'timeZone', ''),
+			Read::stringIn($document, 'name', ''),
 			clock: $this->clock,
 		);
 

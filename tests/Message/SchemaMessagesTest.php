@@ -30,7 +30,7 @@ final class SchemaMessagesTest extends TestCase
 
 	private function schema(): Definition
 	{
-		$schema = new Definition('signup', 'UTC');
+		$schema = new Definition('UTC', 'signup');
 
 		return $schema->add(
 			$schema->createTextField('username')->minLengthOf(3),
@@ -148,7 +148,7 @@ final class SchemaMessagesTest extends TestCase
 	{
 		// The failure this guards against is a form where the outer errors are translated and the
 		// inner ones are blank.
-		$schema = new Definition('order', 'UTC');
+		$schema = new Definition('UTC', 'order');
 		$schema->add($schema->createCollectionField(
 			'lines',
 			$schema->createTextField('sku')->minLengthOf(3),
@@ -174,7 +174,7 @@ final class SchemaMessagesTest extends TestCase
 	{
 		// Rebuilding the items has to replace the copies held in `$results` too, or the same row
 		// read two ways would carry messages only once.
-		$schema = new Definition('order', 'UTC');
+		$schema = new Definition('UTC', 'order');
 		$schema->add($schema->createCollectionField(
 			'lines',
 			$schema->createTextField('sku')->minLengthOf(3),

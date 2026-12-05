@@ -11,7 +11,7 @@ use Meraki\Schema\Definition;
 // time. A schema rule cannot ask it — naming the collection only ever speaks about the list as a
 // whole — so a collection carries its own rules, applied per row.
 
-$schema = new Definition('workshop', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'workshop');
 
 $age = $schema->createNumberField('age');
 $guardian = $schema->createTextField('guardian')->makeOptional();
@@ -64,7 +64,7 @@ foreach ($rows->items as $name => $row) {
 
 // A column addresses one template field across every row, and needs a quantifier to say how many
 // of them have to match: one is enough for `whereAny`, all of them for `whereEvery`.
-$order = new Definition('order', 'Australia/Sydney');
+$order = new Definition('Australia/Sydney', 'order');
 
 $sku = $order->createTextField('sku');
 $declaration = $order->createTextField('declaration')->makeOptional();

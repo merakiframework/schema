@@ -343,7 +343,7 @@ final class CreditCardTest extends FieldTestCase
 	public function a_schema_can_declare_the_clock_instead(): void
 	{
 		// Built once for every field the schema makes, the same shape as `for()`.
-		$schema = new Definition('checkout', 'UTC', clock: self::clockAt(self::TODAY));
+		$schema = new Definition('UTC', 'checkout', clock: self::clockAt(self::TODAY));
 
 		$this->assertSame(self::TODAY, (string) $schema->createCreditCardField('card')->determineToday());
 	}

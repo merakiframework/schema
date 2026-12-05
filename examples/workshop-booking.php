@@ -26,7 +26,7 @@ function workshopSchema(): Definition
 {
 	// The schema builds its own fields, the same way it builds its own rules. `for('AU')` says
 	// which countries the region-aware fields accept, so they need not each repeat it.
-	$schema = (new Definition('workshop_booking', 'Australia/Sydney'))->for('AU');
+	$schema = (new Definition('Australia/Sydney', 'workshop_booking'))->for('AU');
 
 	$schema->add(
 		$schema->createNameField('organiser')

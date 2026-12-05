@@ -53,7 +53,7 @@ file_put_contents($pack . '/en_AU.mfr', <<<'MFR'
 // validate() rather than to the schema, because wording is not a fact about a definition.
 $wording = Mf2Provider::fromDirectory($pack);
 
-$schema = new Definition('signup', 'Australia/Sydney');
+$schema = new Definition('Australia/Sydney', 'signup');
 
 $schema->add(
 	$schema->createEmailAddressField('email'),
