@@ -362,6 +362,25 @@ final class InvalidConfiguration extends InvalidArgumentException implements Exc
 		);
 	}
 
+	// ── time zones ──────────────────────────────────────────────────────────
+
+	/**
+	 * A zone is a region from the time zone database, spelled as the database spells it. An offset
+	 * is right for half the year where daylight saving applies, and a misspelling PHP forgives is
+	 * one another language reading the same document might not.
+	 */
+	public static function timeZoneIsNotARegion(string $given, ?string $spelled): self
+	{
+		if ($spelled !== null) {
+			return new self("'{$given}' is spelled '{$spelled}' in the time zone database; write it that way.");
+		}
+
+		return new self(
+			"'{$given}' is not a time zone region. Name one from the time zone database, such as "
+			. "'Australia/Sydney' or 'UTC'.",
+		);
+	}
+
 	// ── slots ───────────────────────────────────────────────────────────────
 
 	public static function sourceIdIsNotUsable(string $id): self

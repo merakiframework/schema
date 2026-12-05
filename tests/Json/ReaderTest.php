@@ -39,6 +39,7 @@ final class ReaderTest extends TestCase
 		return (string) json_encode([
 			'$schema' => Version::V1->value,
 			'name' => 'test',
+			'timeZone' => 'UTC',
 			'fields' => $fields,
 			'rules' => $rules,
 		]);
@@ -60,15 +61,18 @@ final class ReaderTest extends TestCase
 	{
 		yield 'not JSON' => ['{"name": '];
 		yield 'not an object' => ['["a"]'];
-		yield 'no version' => ['{"name": "test", "fields": [], "rules": []}'];
+		yield 'no version' => ['{"name": "test", "timeZone": "UTC", "fields": [], "rules": []}'];
 		yield 'a version this library does not read' => [
-			'{"$schema": "https://example.test/v9.json", "name": "test", "fields": [], "rules": []}',
+			'{"$schema": "https://example.test/v9.json", "name": "test", "timeZone": "UTC", "fields": [], "rules": []}',
 		];
 		yield 'a key the format does not have' => [
-			'{"$schema": "' . Version::V1->value . '", "name": "test", "fields": [], "rules": [], "extra": 1}',
+			'{"$schema": "' . Version::V1->value . '", "name": "test", "timeZone": "UTC", "fields": [], "rules": [], "extra": 1}',
 		];
-		yield 'no name' => ['{"$schema": "' . Version::V1->value . '", "fields": [], "rules": []}'];
-		yield 'fields that are not a list' => ['{"$schema": "' . Version::V1->value . '", "name": "t", "fields": {}, "rules": []}'];
+		yield 'no name' => ['{"$schema": "' . Version::V1->value . '", "timeZone": "UTC", "fields": [], "rules": []}'];
+		yield 'no time zone' => ['{"$schema": "' . Version::V1->value . '", "name": "t", "fields": [], "rules": []}'];
+		yield 'fields that are not a list' => [
+			'{"$schema": "' . Version::V1->value . '", "name": "t", "timeZone": "UTC", "fields": {}, "rules": []}',
+		];
 	}
 
 	#[Test]
@@ -199,6 +203,35 @@ final class ReaderTest extends TestCase
 
 		$this->assertInstanceOf(Field\CreditCard::class, $card);
 		$this->assertSame($clock, $card->clock);
+	}
+
+	/**
+	 * Read as code would take it, so a zone the time zone database does not name is refused the
+	 * same way.
+	 */
+	#[Test]
+	public function it_refuses_a_time_zone_that_is_not_a_region(): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+
+		(new Reader())->read(str_replace('"UTC"', '"+10:00"', self::document([])));
+	}
+
+	/**
+	 * The zone is the document's, so a card read from it counts days where the schema is, whatever
+	 * machine reads it.
+	 */
+	#[Test]
+	public function a_card_counts_days_in_the_documents_time_zone(): void
+	{
+		$json = str_replace('"UTC"', '"Australia/Sydney"', self::document([
+			['type' => 'credit-card', 'name' => 'card'],
+		]));
+
+		$card = (new Reader())->read($json)->fields->getByName('card');
+
+		$this->assertInstanceOf(Field\CreditCard::class, $card);
+		$this->assertSame('Australia/Sydney', $card->timeZone->getId());
 	}
 
 	#[Test]

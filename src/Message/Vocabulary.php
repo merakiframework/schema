@@ -6,6 +6,7 @@ namespace Meraki\Schema\Message;
 use Meraki\Schema\Exception\IncompleteVocabulary;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
+use Brick\DateTime\TimeZoneRegion;
 use ReflectionClass;
 
 /**
@@ -25,7 +26,7 @@ use ReflectionClass;
  *
  * A field's constraints are assembled in its constructor, so there is no way to ask a *class* what
  * it reports under. Some fields need more than a name to build — a currency, a country, a set of
- * cases, a source of slots — and those are listed below with the smallest thing that satisfies
+ * cases, a source of slots, a time zone — and those are listed below with the smallest thing that satisfies
  * them. A new field that needs an argument and is not listed raises, which is the point: the
  * vocabulary should refuse to be quietly incomplete.
  */
@@ -264,6 +265,7 @@ final class Vocabulary
 			Field\PhoneNumber::class => new Field\PhoneNumber($name, ['AU']),
 			Field\Collection::class => new Field\Collection($name, new Field\Text(new FieldName('item'))),
 			Field\Slot::class => new Field\Slot($name, self::sourceNobodyAsks()),
+			Field\CreditCard::class => new Field\CreditCard($name, TimeZoneRegion::of('UTC')),
 			default => self::buildPlain($class, $kind),
 		};
 	}

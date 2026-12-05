@@ -11,7 +11,7 @@ use Meraki\Schema\Definition;
 // hand-inverted condition means two conditions that are supposed to be opposites, with nothing
 // checking that they stay so — a change to one is silently a change in meaning.
 
-$schema = new Definition('booking');
+$schema = new Definition('booking', 'Australia/Sydney');
 
 $schema->add(
 	$whoFor = $schema->createEnumField('who_for', ['myself', 'someone_else']),
@@ -76,7 +76,7 @@ echo '  outcomes on the second: ' . count($forSomeoneElse->then($email->makeRequ
 // outcomes attach to the combined result, so there is exactly one set of them.
 echo PHP_EOL . 'Combining conditions:' . PHP_EOL;
 
-$combined = new Definition('combined');
+$combined = new Definition('combined', 'Australia/Sydney');
 $combined->add(
 	$combined->createEnumField('who_for', ['myself', 'someone_else']),
 	$combined->createEnumField('who_manages', ['organiser', 'participant']),

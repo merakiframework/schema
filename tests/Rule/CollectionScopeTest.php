@@ -30,7 +30,7 @@ final class CollectionScopeTest extends TestCase
 {
 	private function order(): Definition
 	{
-		$schema = new Definition('order');
+		$schema = new Definition('order', 'UTC');
 		$schema->add(
 			$schema->createCollectionField(
 				'lines',

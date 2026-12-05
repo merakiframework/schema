@@ -49,13 +49,21 @@ The three names line up on purpose: `minLengthOf()` sets `$minLength` and report
 ```php
 use Meraki\Schema\Definition;
 
-$schema = new Definition('signup');
+$schema = new Definition('signup', 'Australia/Sydney');
 
 $schema->add(
     $schema->createTextField('username')->minLengthOf(3)->maxLengthOf(20),
     $schema->createEmailAddressField('email'),
 );
 ```
+
+**Every schema names its time zone**, as the time zone database names the region:
+`'Australia/Sydney'`, `'America/New_York'`, `'UTC'`. It is where days are counted, so it decides
+whether a card that expires this month has expired yet — at one instant it is still July in New York
+and already August in Sydney. Required, so that nobody gets UTC by not choosing; an offset such as
+`+10:00` is refused, because it is right for only part of the year where daylight saving applies;
+and so is a spelling the database does not use, such as `australia/sydney`, because a document
+carries the name to readers in other languages.
 
 **Build, configure, then add.** A field is immutable, so every configuration method hands back a
 copy and the finished one is what gets added:
@@ -74,7 +82,7 @@ get wrong.
 A schema declares a region once, and the region-aware fields inherit it:
 
 ```php
-$schema = (new Definition('booking'))->for('AU');
+$schema = (new Definition('booking', 'Australia/Sydney'))->for('AU');
 
 $schema->createAddressField('billing');            // restricted to AU
 $schema->createPhoneNumberField('mobile');         // ditto
@@ -385,19 +393,21 @@ $billing = $schema->createAddressField('billing', ['AU']);
 // 'AU', 'au' and 'Australia' are one country, stored as the code.
 ```
 
-### `CreditCard` holds a clock, not a time
+### `CreditCard` holds a clock and a time zone, not a date
 
-"Has this expired" needs *now*, and a field is built once and shared across every request after
-that. So it holds a **source** of the instant:
+"Has this expired" needs *today*, which takes two things: *now*, and *where*. A field is built once
+and shared across every request after that, so it holds a **source** of the instant, and the zone
+the schema counts days in:
 
 ```php
-$schema = new Definition('checkout', clock: new FixedClock($instant));   // testable
+$schema = new Definition('checkout', 'Australia/Sydney', clock: new FixedClock($instant));   // testable
 $schema->createCreditCardField('card')->mustExpireInFuture();
 ```
 
 Reading the date once into a property would start rejecting valid cards the day after the schema
 was built. The instant actually used is on the result as `$evaluatedAt`, read **once per request**
-rather than once per field, so two time-relative fields cannot disagree by microseconds.
+rather than once per field, so two time-relative fields cannot disagree by microseconds. A card is
+good through the last day of its expiry month in the schema's zone.
 
 ### `Slot` asks a source, and never holds the slots
 
@@ -466,8 +476,9 @@ check — a key the format does not have, a value of the wrong JSON type — is 
 know is an error. Skipping a field would validate a form with that field missing from it.
 
 **What the reader is handed.** A slot's source is the application's code, so the document carries
-its id and the reader is given the source; a clock is where *now* comes from on one machine. Nothing
-else is needed — no network, no files, nothing beyond the data this library already ships with.
+its id and the reader is given the source; a clock is where *now* comes from on one machine. The
+time zone is not handed over — it is the schema's, and always written, so a card read from a
+document counts days where the schema is, whatever machine reads it. Nothing else is needed — no network, no files, nothing beyond the data this library already ships with.
 
 **Only the types this library ships.** A field type of your own has no form in a document, and
 writing one raises `Exception\Unwritable` — a document no reader could rebuild is worse than none.

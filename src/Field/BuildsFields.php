@@ -6,6 +6,7 @@ namespace Meraki\Schema\Field;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
 use Brick\DateTime\Clock;
+use Brick\DateTime\TimeZoneRegion;
 
 /**
  * Builds fields, for whatever holds them.
@@ -14,7 +15,7 @@ use Brick\DateTime\Clock;
  * its own rules:
  *
  * ```php
- * $schema = new \Meraki\Schema\Definition('signup');
+ * $schema = new \Meraki\Schema\Definition('signup', 'Australia/Sydney');
  *
  * $username = $schema->createTextField('username')->minLengthOf(3);
  * $nickname = $schema->createTextField('nickname')->makeOptional();
@@ -71,9 +72,19 @@ trait BuildsFields
 	protected Clock $clock;
 
 	/**
+	 * Where days are counted, for the fields that ask what day it is.
+	 *
+	 * Required, and part of the document, because the same instant is a different day in Sydney
+	 * and in New York: a card is good through the last day of its expiry month *somewhere*, and
+	 * a schema says where rather than leaving it to whichever machine reads it. Public to read and
+	 * private to change, like the fields and rules: a schema is built once and shared.
+	 */
+	public private(set) TimeZoneRegion $timeZone;
+
+	/**
 	 * Declares the countries this schema is for, so region-aware fields need not repeat them:
 	 *
-	 *     $schema = (new \Meraki\Schema\Definition('booking'))->for('AU');
+	 *     $schema = (new \Meraki\Schema\Definition('booking', 'Australia/Sydney'))->for('AU');
 	 *     $schema->createAddressField('billing');            // restricted to AU
 	 *     $schema->createPhoneNumberField('mobile');         // ditto
 	 *     $schema->createAddressField('shipping', ['NZ']);   // an explicit list still wins
@@ -115,7 +126,7 @@ trait BuildsFields
 
 	public function createCreditCardField(string $name): CreditCard
 	{
-		return new CreditCard(new FieldName($name), $this->clock);
+		return new CreditCard(new FieldName($name), $this->timeZone, $this->clock);
 	}
 
 	/**

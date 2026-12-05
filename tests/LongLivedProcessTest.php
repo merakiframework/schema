@@ -33,7 +33,7 @@ final class LongLivedProcessTest extends TestCase
 	 */
 	private function bootSchema(): Definition
 	{
-		$schema = new Definition('signup');
+		$schema = new Definition('signup', 'UTC');
 		$schema->add($schema->createTextField('username')->minLengthOf(3));
 		$schema->add($schema->createTextField('nickname')->makeOptional());
 		$schema->addRule($schema->when('username')->equals('admin')->then($schema->fields->getByName('nickname')->makeRequired()));
@@ -150,7 +150,7 @@ final class LongLivedProcessTest extends TestCase
 		// saved email, their last address — put one request's data where the next request read
 		// it. This test used to assert the *defect*, with a note to invert it once prefilling
 		// moved to resolution. It has.
-		$schema = new Definition('profile');
+		$schema = new Definition('profile', 'UTC');
 		$schema->add($schema->createTextField('email'));
 
 		$request = static fn(string $email): Fiber => new Fiber(
@@ -182,7 +182,7 @@ final class LongLivedProcessTest extends TestCase
 		// The other half of B9: not merely that two requests cannot see each other's data, but
 		// that the schema keeps none of it once the request is over. A long-lived worker holds
 		// this object for the life of the process.
-		$schema = new Definition('profile');
+		$schema = new Definition('profile', 'UTC');
 		$schema->add($schema->createTextField('email'));
 
 		$schema->validate(prefilledWith: (object)['email' => 'alice-pii@example.com']);

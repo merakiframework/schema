@@ -24,7 +24,7 @@ final class DefaultsAndPrefillTest extends TestCase
 {
 	private function schema(): Definition
 	{
-		$schema = new Definition('signup');
+		$schema = new Definition('signup', 'UTC');
 		$schema->add($schema->createTextField('username')->minLengthOf(3));
 		$schema->add($schema->createTextField('nickname')->defaultsTo('anonymous'));
 
@@ -145,7 +145,7 @@ final class DefaultsAndPrefillTest extends TestCase
 	{
 		// An invalid default is a bug in the schema, and blaming a user's request for it
 		// would be the wrong place to find out.
-		$schema = new Definition('signup');
+		$schema = new Definition('signup', 'UTC');
 
 		$this->expectException(InvalidArgumentException::class);
 
@@ -156,7 +156,7 @@ final class DefaultsAndPrefillTest extends TestCase
 	public function prefilling_does_not_leak_between_concurrent_requests(): void
 	{
 		// B9. The same shape as B7, in the method that survived it.
-		$schema = new Definition('profile');
+		$schema = new Definition('profile', 'UTC');
 		$schema->add($schema->createTextField('email'));
 
 		$request = static fn(string $email): Fiber => new Fiber(
@@ -184,7 +184,7 @@ final class DefaultsAndPrefillTest extends TestCase
 	#[Test]
 	public function a_prefilled_value_is_never_retained_by_the_schema(): void
 	{
-		$schema = new Definition('profile');
+		$schema = new Definition('profile', 'UTC');
 		$schema->add($schema->createTextField('email'));
 
 		$schema->validate(null, prefilledWith: (object)['email' => 'alice-pii@example.com']);

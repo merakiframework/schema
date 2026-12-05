@@ -13,6 +13,7 @@ use Meraki\Schema\Field\Slot\FixedSource;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\Rule\Quantifier;
 use Meraki\Schema\ValueScope;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -54,7 +55,7 @@ final class RoundTripTest extends TestCase
 			[(object) ['sku' => 'A1', 'qty' => '2'], (object) ['sku' => 'B2', 'qty' => '0']],
 		];
 		yield 'CreditCard' => [
-			(new Field\CreditCard($n('card')))->mustExpireInFuture(),
+			(new Field\CreditCard($n('card'), TimeZoneRegion::of('UTC')))->mustExpireInFuture(),
 			(object) ['number' => '4014 1828 2909 8807', 'expiry' => '2029-07', 'name' => 'K Miller', 'security_code' => '936'],
 		];
 		yield 'Date' => [
@@ -132,7 +133,7 @@ final class RoundTripTest extends TestCase
 	#[DataProvider('configuredFields')]
 	public function a_field_reads_back_as_the_field_it_was(Field $field, mixed $sample): void
 	{
-		$schema = (new Definition('round_trip'))->add($field);
+		$schema = (new Definition('round_trip', 'UTC'))->add($field);
 
 		$read = self::reader()->read((string) json_encode($schema));
 
@@ -147,7 +148,7 @@ final class RoundTripTest extends TestCase
 	#[DataProvider('configuredFields')]
 	public function a_field_read_back_reaches_the_same_verdicts(Field $field, mixed $sample): void
 	{
-		$schema = (new Definition('round_trip'))->add($field);
+		$schema = (new Definition('round_trip', 'UTC'))->add($field);
 		$read = self::reader()->read((string) json_encode($schema));
 
 		$this->assertSame(
@@ -226,7 +227,7 @@ final class RoundTripTest extends TestCase
 
 	private static function ruleSchema(): Definition
 	{
-		$schema = new Definition('rules');
+		$schema = new Definition('rules', 'UTC');
 
 		// Carries a row rule, so every case above also proves a collection's own rules survive.
 		$lines = new Field\Collection(new FieldName('lines'), new Field\Text(new FieldName('sku')));

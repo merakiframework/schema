@@ -27,7 +27,7 @@ final class DraftTest extends TestCase
 {
 	private function schema(): Definition
 	{
-		$schema = new Definition('drafts');
+		$schema = new Definition('drafts', 'UTC');
 		$schema->add(
 			$schema->createTextField('plan'),
 			$schema->createTextField('first'),

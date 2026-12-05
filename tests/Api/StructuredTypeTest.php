@@ -6,6 +6,7 @@ namespace Meraki\Schema\Api;
 use Meraki\Schema\Definition;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -103,7 +104,7 @@ final class StructuredTypeTest extends TestCase
 		// The important half. A name used to embed the field it came from, so renaming
 		// `billing` to `invoice_address` changed every constraint it emitted and every
 		// message provider matching on them.
-		$schema = new Definition('checkout');
+		$schema = new Definition('checkout', 'UTC');
 		$schema->add($schema->createAddressField('invoice_address', ['AU'])->mustBeVisitable());
 
 		$failed = $schema->validate((object) [
@@ -150,7 +151,7 @@ final class StructuredTypeTest extends TestCase
 		// The template is handed over as fields, not built by a callback. A callback was needed
 		// while a collection prefixed its template's names and so had to build them itself; it
 		// owns its whole value now, exactly as Address and Money do.
-		$schema = new Definition('application');
+		$schema = new Definition('application', 'UTC');
 		$schema->add(
 			$schema->createCollectionField('attachments', $schema->createFileField('file'))
 				->minCountOf(1),
@@ -166,7 +167,7 @@ final class StructuredTypeTest extends TestCase
 	{
 		// What Composite was kept for. Collection holds a template of several fields and
 		// validates each item against all of them.
-		$schema = new Definition('schedule');
+		$schema = new Definition('schedule', 'UTC');
 		$schema->add(
 			$schema->createCollectionField(
 				'sessions',
@@ -346,7 +347,7 @@ final class StructuredTypeTest extends TestCase
 		];
 		yield 'Money' => [new Field\Money(new FieldName('f'), ['AUD' => 2]), (object) ['currency' => 'AUD', 'amount' => '12.50']];
 		yield 'PhoneNumber' => [new Field\PhoneNumber(new FieldName('f'), ['AU']), (object) ['number' => '0411 222 333', 'country' => 'AU']];
-		yield 'CreditCard' => [new Field\CreditCard(new FieldName('f')), (object) [
+		yield 'CreditCard' => [new Field\CreditCard(new FieldName('f'), TimeZoneRegion::of('UTC')), (object) [
 			'number' => '4111111111111111',
 			'expiry' => '2030-01',
 			'name' => 'Jane Doe',
@@ -397,6 +398,7 @@ final class StructuredTypeTest extends TestCase
 			Field\PhoneNumber::class => new Field\PhoneNumber($name, ['AU']),
 			Field\Collection::class => new Field\Collection($name, new Field\Text(new FieldName('item'))),
 			Field\Slot::class => new Field\Slot($name, Field\Slot\FixedSource::offeringNothing()),
+			Field\CreditCard::class => new Field\CreditCard($name, TimeZoneRegion::of('UTC')),
 			default => new $class($name),
 		};
 	}

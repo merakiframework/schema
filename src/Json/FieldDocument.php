@@ -6,6 +6,7 @@ namespace Meraki\Schema\Json;
 use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Field;
 use Brick\DateTime\Clock;
+use Brick\DateTime\TimeZoneRegion;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionProperty;
@@ -32,8 +33,9 @@ use ReflectionType;
  * written, because a reader cannot build the field without it; an optional one only when it is not
  * the default.
  *
- * A clock is neither: it is where *now* comes from on one machine, so it is never written, and the
- * reader is handed one.
+ * Two are neither, and are never written. A clock is where *now* comes from on one machine, and the
+ * reader is handed one. A card's time zone is the schema's, written once at the top of the document
+ * and handed to every field that counts days.
  *
  * @internal
  */
@@ -68,8 +70,8 @@ final class FieldDocument
 				continue;
 			}
 
-			if (self::isAClock($parameter->getType())) {
-				$arguments[] = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+			if (self::isFromTheSchema($parameter->getType())) {
+				$arguments[] = $field->{$property};
 
 				continue;
 			}
@@ -106,7 +108,7 @@ final class FieldDocument
 
 			$value = $reflected->getValue($field);
 
-			if ($value instanceof Clock) {
+			if ($value instanceof Clock || $value instanceof TimeZoneRegion) {
 				continue;
 			}
 
@@ -135,8 +137,16 @@ final class FieldDocument
 		return $document;
 	}
 
-	private static function isAClock(?ReflectionType $type): bool
+	/**
+	 * A clock or a time zone: what the schema hands a field, rather than what the field was
+	 * configured with.
+	 */
+	private static function isFromTheSchema(?ReflectionType $type): bool
 	{
-		return $type instanceof ReflectionNamedType && is_a($type->getName(), Clock::class, true);
+		if (!$type instanceof ReflectionNamedType) {
+			return false;
+		}
+
+		return is_a($type->getName(), Clock::class, true) || is_a($type->getName(), TimeZoneRegion::class, true);
 	}
 }

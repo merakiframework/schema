@@ -5,6 +5,7 @@ namespace Meraki\Schema\Api;
 
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -208,6 +209,7 @@ final class ConstraintNameTest extends TestCase
 			// to build a valid one, and the names asserted here are the collection's own.
 			Field\Collection::class => new Field\Collection($name, new Field\Text(new FieldName('item'))),
 			Field\Slot::class => new Field\Slot($name, Field\Slot\FixedSource::offeringNothing()),
+			Field\CreditCard::class => new Field\CreditCard($name, TimeZoneRegion::of('UTC')),
 			default => new $fqcn($name),
 		};
 	}

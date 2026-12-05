@@ -8,6 +8,7 @@ use Meraki\Schema\Field;
 use Meraki\Schema\Field\Constraint;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\ValidationStatus;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -287,6 +288,7 @@ final class SealedFieldTest extends TestCase
 				$name === Field::class => new Field\Text(new FieldName('item')),
 				// A Slot asks a source rather than holding a list. One offering nothing is enough.
 				$name === Field\Slot\Source::class => Field\Slot\FixedSource::offeringNothing(),
+				$name === TimeZoneRegion::class => TimeZoneRegion::of('UTC'),
 				$name === 'array' => ['a', 'b'],
 				$name === 'string' => 'test',
 				$name === 'int' => 1,

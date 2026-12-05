@@ -13,6 +13,7 @@ use Meraki\Schema\Rule;
 use Meraki\Schema\Rule\Condition;
 use Meraki\Schema\Scope;
 use Brick\DateTime\Clock;
+use Brick\DateTime\TimeZoneRegion;
 use Closure;
 use JsonException;
 use stdClass;
@@ -36,6 +37,9 @@ use stdClass;
  *
  * - **Slot sources.** A source is the application's code; the document names it by id.
  * - **A clock.** Where *now* comes from on this machine, as {@see Definition} takes one.
+ *
+ * The time zone days are counted in is *not* one of them. It is the schema's, written in the
+ * document, so a card is judged against the same day whatever machine reads it.
  *
  * Neither needs anything beyond this library and the data it already ships with.
  */
@@ -81,7 +85,7 @@ final readonly class Reader
 		}
 
 		$document = Read::object($decoded, '');
-		Read::onlyKeys($document, ['$schema', 'name', 'fields', 'rules'], '', 'a schema');
+		Read::onlyKeys($document, ['$schema', 'name', 'timeZone', 'fields', 'rules'], '', 'a schema');
 
 		$version = Read::stringIn($document, '$schema', '');
 
@@ -92,10 +96,14 @@ final readonly class Reader
 			);
 		}
 
-		$schema = new Definition(Read::stringIn($document, 'name', ''), clock: $this->clock);
+		$schema = new Definition(
+			Read::stringIn($document, 'name', ''),
+			Read::stringIn($document, 'timeZone', ''),
+			clock: $this->clock,
+		);
 
 		foreach (Read::objectsIn($document, 'fields', '') as $index => $field) {
-			$schema->add($this->field($field, "/fields/{$index}"));
+			$schema->add($this->field($field, $schema->timeZone, "/fields/{$index}"));
 		}
 
 		foreach (Read::objectsIn($document, 'rules', '') as $index => $rule) {
@@ -108,7 +116,7 @@ final readonly class Reader
 	/**
 	 * @throws MalformedDocument
 	 */
-	private function field(stdClass $document, string $at): Field
+	private function field(stdClass $document, TimeZoneRegion $timeZone, string $at): Field
 	{
 		$type = Read::stringIn($document, 'type', $at);
 		$class = Types::FIELDS[$type] ?? throw MalformedDocument::namesAnUnknownFieldType(
@@ -118,7 +126,7 @@ final readonly class Reader
 		);
 		$name = new FieldName(Read::stringIn($document, 'name', $at));
 
-		[$field, $built] = $this->construct($class, $name, $document, $at);
+		[$field, $built] = $this->construct($class, $name, $document, $timeZone, $at);
 
 		return $this->configure($field, $document, $at, "a {$type} field", ['type', 'name', ...$built]);
 	}
@@ -131,8 +139,13 @@ final readonly class Reader
 	 * @return array{Field, list<string>}
 	 * @throws MalformedDocument
 	 */
-	private function construct(string $class, FieldName $name, stdClass $document, string $at): array
-	{
+	private function construct(
+		string $class,
+		FieldName $name,
+		stdClass $document,
+		TimeZoneRegion $timeZone,
+		string $at,
+	): array {
 		$given = static fn(string $key): bool => property_exists($document, $key);
 
 		return match ($class) {
@@ -141,10 +154,10 @@ final readonly class Reader
 				['allowedCountries'],
 			],
 			Field\Collection::class => [
-				new Field\Collection($name, ...$this->template($document, $at)),
+				new Field\Collection($name, ...$this->template($document, $timeZone, $at)),
 				['template'],
 			],
-			Field\CreditCard::class => [new Field\CreditCard($name, $this->clock), []],
+			Field\CreditCard::class => [new Field\CreditCard($name, $timeZone, $this->clock), []],
 			Field\DateTime::class => [
 				new Field\DateTime($name, ...array_filter([
 					'precision' => $given('precision')
@@ -198,12 +211,12 @@ final readonly class Reader
 	 * @return list<Field>
 	 * @throws MalformedDocument
 	 */
-	private function template(stdClass $document, string $at): array
+	private function template(stdClass $document, TimeZoneRegion $timeZone, string $at): array
 	{
 		$fields = [];
 
 		foreach (Read::objectsIn($document, 'template', $at) as $index => $field) {
-			$fields[] = $this->field($field, "{$at}/template/{$index}");
+			$fields[] = $this->field($field, $timeZone, "{$at}/template/{$index}");
 		}
 
 		return $fields;

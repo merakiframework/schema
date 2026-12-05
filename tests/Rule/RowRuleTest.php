@@ -34,7 +34,7 @@ final class RowRuleTest extends TestCase
 	/** @return array{Definition, Field\Collection} */
 	private function workshop(): array
 	{
-		$schema = new Definition('workshop');
+		$schema = new Definition('workshop', 'UTC');
 		$age = $schema->createNumberField('age');
 		$guardian = $schema->createTextField('guardian')->makeOptional();
 
@@ -111,7 +111,7 @@ final class RowRuleTest extends TestCase
 	{
 		// It runs against a copy of the template and nothing else, so a field outside it could
 		// never resolve — and would fail on a user's request rather than where the rule was written.
-		$schema = new Definition('workshop');
+		$schema = new Definition('workshop', 'UTC');
 		$age = $schema->createNumberField('age');
 		$guardian = $schema->createTextField('guardian')->makeOptional();
 		$outside = $schema->createTextField('note');
@@ -135,7 +135,7 @@ final class RowRuleTest extends TestCase
 	{
 		// Dead on arrival: a number is never the string 'eighteen', so the rule could not fire,
 		// and a rule that never fires looks exactly like one whose condition never held.
-		$schema = new Definition('workshop');
+		$schema = new Definition('workshop', 'UTC');
 		$age = $schema->createNumberField('age');
 		$guardian = $schema->createTextField('guardian')->makeOptional();
 
@@ -151,7 +151,7 @@ final class RowRuleTest extends TestCase
 	{
 		// This used to be accepted and then throw InvalidScope on whichever request first
 		// reached it — a 500 for the submitter, from a typo the author made.
-		$schema = new Definition('workshop');
+		$schema = new Definition('workshop', 'UTC');
 		$age = $schema->createNumberField('age');
 		$guardian = $schema->createTextField('guardian')->makeOptional();
 
@@ -167,7 +167,7 @@ final class RowRuleTest extends TestCase
 	public function adding_a_row_rule_leaves_the_original_collection_alone(): void
 	{
 		// A wither, like every other configuration method on a field.
-		$schema = new Definition('workshop');
+		$schema = new Definition('workshop', 'UTC');
 		$age = $schema->createNumberField('age');
 		$guardian = $schema->createTextField('guardian')->makeOptional();
 
@@ -182,7 +182,7 @@ final class RowRuleTest extends TestCase
 	public function a_row_rule_can_ignore_a_field_in_one_row_only(): void
 	{
 		// Ignoring is about a request rather than a definition, so it has to be a per-row fact too.
-		$schema = new Definition('order');
+		$schema = new Definition('order', 'UTC');
 		$kind = $schema->createTextField('kind');
 		$address = $schema->createTextField('address')->makeOptional();
 

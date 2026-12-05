@@ -262,7 +262,8 @@ $schema->add((new Isbn(new FieldName('isbn')))->thirteenDigitsOnly());
 ```
 
 If your field needs a clock or the schema's country list, `BuildsFields::$clock` and
-`$defaultCountries` are `protected` — use the trait in your own builder and they are yours.
+`$defaultCountries` are `protected` — use the trait in your own builder and they are yours. A field
+that asks what *day* it is also needs `BuildsFields::$timeZone`, which is public to read.
 
 **Rules.** Nothing to do. Your field is a rule subject already.
 

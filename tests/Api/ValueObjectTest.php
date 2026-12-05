@@ -8,6 +8,7 @@ use Meraki\Schema\Comparison\Order;
 use Meraki\Schema\Field;
 use Meraki\Schema\Field\ParsedValue;
 use Meraki\Schema\FieldName;
+use Brick\DateTime\TimeZoneRegion;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -295,7 +296,7 @@ final class ValueObjectTest extends TestCase
 	#[Test]
 	public function a_failing_row_fails_the_collection_and_the_schema(): void
 	{
-		$schema = new \Meraki\Schema\Definition('invoice');
+		$schema = new \Meraki\Schema\Definition('invoice', 'UTC');
 		$schema->add($schema->createCollectionField('lines', $schema->createNumberField('qty')));
 
 		$result = $schema->validate((object) ['lines' => ['only' => (object) ['qty' => 'not a number']]]);
@@ -353,6 +354,7 @@ final class ValueObjectTest extends TestCase
 				$name === FieldName::class => new FieldName('test'),
 				$name === Field::class => new Field\Text(new FieldName('item')),
 				$name === Field\Slot\Source::class => Field\Slot\FixedSource::offeringNothing(),
+				$name === TimeZoneRegion::class => TimeZoneRegion::of('UTC'),
 				$name === 'array' => ['a', 'b'],
 				$name === 'string' => 'test',
 				$name === 'int' => 1,

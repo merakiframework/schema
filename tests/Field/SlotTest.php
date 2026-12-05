@@ -255,7 +255,7 @@ final class SlotTest extends FieldTestCase
 	#[Test]
 	public function a_rule_can_change_which_source_is_asked(): void
 	{
-		$schema = new Definition('booking');
+		$schema = new Definition('booking', 'UTC');
 		$standard = FixedSource::named('standard_consult', Type::DateTime, '2026-10-13T09:00');
 		$extended = FixedSource::named('extended_consult', Type::DateTime, '2026-10-13T13:00');
 
@@ -287,7 +287,7 @@ final class SlotTest extends FieldTestCase
 	#[Test]
 	public function a_rule_can_ask_where_a_slot_falls(): void
 	{
-		$schema = new Definition('booking');
+		$schema = new Definition('booking', 'UTC');
 
 		$schema->add(
 			$appointment = $schema->createSlotField(
@@ -313,7 +313,7 @@ final class SlotTest extends FieldTestCase
 	{
 		$source = FixedSource::offering(Type::Time);
 
-		$field = (new Definition('booking'))->createSlotField('pickup', $source);
+		$field = (new Definition('booking', 'UTC'))->createSlotField('pickup', $source);
 
 		$this->assertSame('pickup', (string) $field->name);
 		$this->assertSame($source, $field->source);

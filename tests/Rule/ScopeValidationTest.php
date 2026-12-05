@@ -26,7 +26,7 @@ final class ScopeValidationTest extends TestCase
 {
 	private function schema(): Definition
 	{
-		$schema = new Definition('signup');
+		$schema = new Definition('signup', 'UTC');
 		$schema->add($schema->createTextField('username')->minLengthOf(3));
 		$schema->add($schema->createTextField('nickname')->makeOptional());
 
@@ -70,7 +70,7 @@ final class ScopeValidationTest extends TestCase
 	public function a_rule_must_be_added_after_the_fields_it_names(): void
 	{
 		// The cost of checking early. Declaring rules first is no longer allowed.
-		$schema = new Definition('signup');
+		$schema = new Definition('signup', 'UTC');
 
 		$this->expectException(InvalidArgumentException::class);
 
