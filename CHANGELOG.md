@@ -10,6 +10,54 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A schema writes itself down as JSON, and reads back the way code builds it
+
+`574232e8` · 2026-12-05
+
+Writing a schema as JSON was meraki/schema-json's job, and that is what let
+it drift: the port stopped working for the whole of 2.0 while nothing in the
+core went red. A format other languages read is a contract, so it belongs to
+the thing making the promise. json_encode($schema) writes a document and
+Json\Reader reads one back.
+
+The format is defined by JSON Schema in merakiframework/schema-spec, and
+every document names the edition it is written to in "$schema" -- the key
+editors already read to validate a JSON file, so the version and the
+definition are one thing. A reader refuses an edition it does not know.
+
+A field writes what was configured and nothing it already was. It is
+compared against a fresh field built from the same constructor arguments,
+by what each value would be written as rather than by identity, and only
+the differences go in. So a password nobody configured writes no minimum,
+and the 8-character floor stays the library's to raise: docs/API.md's
+"baselines do not serialise", made true in one place.
+
+The reader rebuilds through each field's constructor and withers and adds
+each rule through addRule(), so a document cannot describe a field code
+could not build: a minimum below a baseline raises the InvalidConfiguration
+it raises for code. What a wither cannot check -- a key the format does not
+have, a value of the wrong JSON type -- is a MalformedDocument naming the
+path. Unknown types, keys, conditions and outcomes are refused, never
+skipped: a skipped field is a form validated with a field missing.
+
+Nothing beyond the JSON is needed except what is the application's: slot
+sources, found by the id the document carries, and a clock. No network, no
+files, nothing outside the data this library already ships with.
+
+Only the types this library ships have a form. A custom field type raises
+Unwritable when written, so no document exists that a reader could not
+rebuild. Field types are kebab-cased and conditions snake-cased, the
+spellings schema-json and the ROADMAP matcher table published first.
+
+Field, Condition and Outcome extend JsonSerializable, so every
+implementation has to say what it is written as. CODING-STYLE's "the core
+does not serialise" is reversed, and UPGRADING now says plainly that 1.x
+documents do not load as they are, instead of claiming nothing changed.
+
+### Update history
+
+`51ffcbce` · 2026-10-09
+
 ### A booking slot is asked about rather than listed
 
 `1d703ec8` · 2026-10-09
