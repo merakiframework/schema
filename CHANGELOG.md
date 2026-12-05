@@ -10,6 +10,25 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A schema's time zone comes first
+
+`428d4424` · 2026-12-05
+
+The zone is required, and nothing about a schema is settled without it:
+"has this card expired" has no answer until somebody says where. So it is
+the first argument rather than the second.
+
+    new Definition('Australia/Sydney', 'checkout')
+
+Every construction is swapped, and the README and UPGRADING say "first".
+The document is unchanged; only the PHP argument order moved.
+
+A CreditCard built directly still takes its name first, like every field.
+
+### Update history
+
+`c745cbc3` · 2026-12-05
+
 ### A schema says which time zone its days are counted in, and has to
 
 `a99176b7` · 2026-12-05
