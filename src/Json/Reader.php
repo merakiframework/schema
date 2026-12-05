@@ -5,6 +5,8 @@ namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Definition;
 use Meraki\Schema\Exception\InvalidConfiguration;
+use Meraki\Schema\Exception\InvalidDefault;
+use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Exception\MalformedDocument;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldName;
@@ -73,8 +75,13 @@ final readonly class Reader
 	}
 
 	/**
+	 * Raises what code building the same schema would raise, and {@see MalformedDocument} for what
+	 * only a document can get wrong.
+	 *
 	 * @throws MalformedDocument if the document does not describe a schema
-	 * @throws \Meraki\Schema\Exception if a field or rule refuses what the document asks of it
+	 * @throws InvalidConfiguration if a field refuses what the document configures
+	 * @throws InvalidDefault if a default is not one its field can hold
+	 * @throws InvalidRule if a rule could never hold, or changes a field that is not there
 	 */
 	public function read(string $json): Definition
 	{
