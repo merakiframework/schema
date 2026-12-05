@@ -10,6 +10,33 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### symfony/filesystem moves past CVE-2026-135803
+
+`669d8850` · 2026-12-05
+
+The security-advisories job has been red on main since the weekly run of
+9 November: symfony/filesystem below 8.1.11 treats any prefix before "://"
+as a root. It is a dev dependency, reached through php-cs-fixer, so no
+installed library was exposed -- but the job gates every pull request.
+
+Updated within 8.1 only, 8.1.6 to 8.1.13, rather than to the 8.2 an
+unconstrained update picks. php-cs-fixer runs clean over the whole tree on
+the new version.
+
+### The reader names what it raises, not the marker interface
+
+`30967f4e` · 2026-12-05
+
+PHPStan refuses `@throws \Meraki\Schema\Exception`: the marker is an
+interface that does not extend Throwable, so it is not a type a method can
+throw. Reader::read() now lists the exceptions a schema built in code would
+raise -- InvalidConfiguration, InvalidDefault, InvalidRule -- beside
+MalformedDocument for what only a document can get wrong.
+
+### Update history
+
+`5691b385` · 2026-12-05
+
 ### A schema's time zone comes first
 
 `428d4424` · 2026-12-05
