@@ -5,6 +5,7 @@ namespace Meraki\Schema;
 
 use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Exception\NothingToValidate;
+use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Rule\AppliedOutcome;
 use Meraki\Schema\Rule\Condition;
 use Brick\DateTime\Clock;
@@ -44,7 +45,7 @@ use Brick\DateTime\Clock\SystemClock;
  * half of a *field*. Different namespaces, different jobs — and inside `Meraki\Schema\Field`
  * the bare name means the trait, so anything there referring to this class qualifies it.
  */
-final class Definition
+final class Definition implements \JsonSerializable
 {
 	use Field\BuildsFields;
 
@@ -406,4 +407,23 @@ final class Definition
 		return $this;
 	}
 
+	/**
+	 * The schema as a document: the version of the format it is written to, its name, its fields
+	 * and its rules. `json_encode($schema)` writes it, and {@see Json\Reader} reads it back.
+	 *
+	 * The clock is not written. It is where *now* comes from on one machine, so whatever reads the
+	 * document brings its own.
+	 *
+	 * @return array{'$schema': string, name: string, fields: list<Field>, rules: list<Rule>}
+	 * @throws Unwritable if something the schema holds has no form in a document
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'$schema' => Json\Version::CURRENT->value,
+			'name' => (string) $this->name,
+			'fields' => array_values($this->fields->toArray()),
+			'rules' => $this->rules->jsonSerialize(),
+		];
+	}
 }

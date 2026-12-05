@@ -10,16 +10,17 @@
 > input is objects rather than arrays, and every field parses to a value object.
 > [UPGRADING.md](UPGRADING.md) is the migration guide.
 >
-> **The sibling packages are not migrated yet** — `meraki/schema-html` and `meraki/schema-json`
-> do not work against this tag. If you depend on either, stay on `1.14.0`, which is the last
-> stable `1.x` release.
+> **`meraki/schema-html` is not migrated yet** and does not work against this tag; if you depend
+> on it, stay on `1.14.0`, which is the last stable `1.x` release. `meraki/schema-json` is not
+> needed any more: writing a schema as JSON and reading it back is part of the core in 2.0.
 >
 > The public API is otherwise settled; the scope string format is the one part deliberately left
 > unfrozen ([docs/LIMITATIONS.md](docs/LIMITATIONS.md)). See [CHANGELOG.md](CHANGELOG.md) and
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Define a form **once** — its fields, their constraints, and the rules that wire them together —
-and validate input against that description. The core knows nothing about HTTP, HTML or JSON.
+and validate input against that description. The core knows nothing about HTTP or HTML, and
+writes a schema down as a JSON document any language can read back.
 
 ```php
 $schema = new Definition('signup');
@@ -42,7 +43,7 @@ $result->anyFailed();   // false
 | Package | Responsibility |
 | --- | --- |
 | [`meraki/schema`](https://github.com/merakiframework/schema) | Define and validate schemas (this package) |
-| [`meraki/schema-json`](https://github.com/merakiframework/schema-json) | Serialize a schema and read it back |
+| [`schema-spec`](https://github.com/merakiframework/schema-spec) | The JSON document format, as JSON Schema, shared by every implementation |
 | [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a form, normalize request input, produce messages |
 
 ## Why this library

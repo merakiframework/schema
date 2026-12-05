@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Rule\Condition;
 
 use Meraki\Schema\Field;
+use Meraki\Schema\Json;
 use Meraki\Schema\Scope;
 
 /**
@@ -82,5 +83,18 @@ final class IsBetween extends Comparison
 	protected function expectations(): array
 	{
 		return [$this->expected, $this->atMost];
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'type' => Json\Types::ofCondition($this),
+			'scope' => (string) $this->scope,
+			'atLeast' => Json\Encode::value($this->atLeast, 'between/atLeast'),
+			'atMost' => Json\Encode::value($this->atMost, 'between/atMost'),
+		];
 	}
 }

@@ -21,6 +21,7 @@ tests are right.
 - [How things are named](#how-things-are-named)
 - [Baselines](#baselines)
 - [Field decisions worth knowing](#field-decisions-worth-knowing)
+- [Writing a schema down](#writing-a-schema-down)
 - [Reading a result](#reading-a-result)
 - [Constraints](#constraints)
 - [Scopes](#scopes)
@@ -436,6 +437,44 @@ fix today's offset onto a booking eighteen months out.
 `offeredBy()` exists for rules — `->then($appointment->offeredBy($extended))` switches source on the
 service chosen. A source *per practitioner* waits on constraints that can read another field: one
 rule per practitioner puts the practitioner list back into the definition.
+
+## Writing a schema down
+
+```php
+$json = json_encode($schema);
+
+$schema = (new Json\Reader(sources: [$consultations], clock: $clock))->read($json);
+```
+
+The document is defined by JSON Schema in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), and every document
+names the edition it is written to in `$schema` — the same key an editor reads to validate and
+complete the file. A reader in any language rebuilds the same schema from it.
+
+**Configuration, never baselines.** A field writes what was configured and nothing it already was:
+a password field nobody configured writes no minimum length. That is how
+[baselines stay the library's](#baselines-do-not-serialise--and-this-will-bite) — raise one, and
+every stored document gets it.
+
+**Rebuilt the way code builds it.** The reader calls each field's constructor and withers, and adds
+each rule through `addRule()`, so a document cannot describe a field code could not have built: a
+minimum below a baseline raises the `InvalidConfiguration` it raises for code. What a wither cannot
+check — a key the format does not have, a value of the wrong JSON type — is an
+`Exception\MalformedDocument`, which names where in the document.
+
+**Refused, never skipped.** An edition, field type, key, condition or outcome the reader does not
+know is an error. Skipping a field would validate a form with that field missing from it.
+
+**What the reader is handed.** A slot's source is the application's code, so the document carries
+its id and the reader is given the source; a clock is where *now* comes from on one machine. Nothing
+else is needed — no network, no files, nothing beyond the data this library already ships with.
+
+**Only the types this library ships.** A field type of your own has no form in a document, and
+writing one raises `Exception\Unwritable` — a document no reader could rebuild is worse than none.
+
+Field types are written kebab-cased (`credit-card`, `date-time`) and conditions snake-cased
+(`not_equals`, `is_empty`): the spellings `meraki/schema-json` and the matcher table in
+[ROADMAP.md](ROADMAP.md) published first.
 
 ## Reading a result
 

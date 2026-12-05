@@ -266,9 +266,13 @@ If your field needs a clock or the schema's country list, `BuildsFields::$clock`
 
 **Rules.** Nothing to do. Your field is a rule subject already.
 
-**Serialization and rendering.** `meraki/schema-json` and `meraki/schema-html` dispatch per type,
-so a type they have never heard of needs a case registering with them. `registerFieldRenderer()`
-is the documented hook on the HTML side.
+**Writing it down.** A field type of your own has no form in the JSON document, and writing a schema
+that holds one raises `Exception\Unwritable`. That is deliberate: the format describes the types
+this library ships, so a reader in any language knows every type it can meet, and a document is
+never written that no reader could rebuild. A schema you only validate in PHP is unaffected.
+
+**Rendering.** `meraki/schema-html` dispatches per type, so a type it has never heard of needs a
+case registering with it. `registerFieldRenderer()` is the documented hook.
 
 ## If you are writing a port
 

@@ -6,6 +6,7 @@ namespace Meraki\Schema\Rule\Outcome;
 use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Field;
 use Meraki\Schema\FieldScope;
+use Meraki\Schema\Json;
 use Meraki\Schema\Rule\Outcome;
 
 /**
@@ -115,5 +116,22 @@ final readonly class Reconfigure implements Outcome
 		}
 
 		return $changes;
+	}
+
+	/**
+	 * Each change written the way the field writes that property, so a reader replays it through
+	 * the same wither. An empty set of changes is still an object, `{}`.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		$changes = [];
+
+		foreach ($this->changes as $property => $value) {
+			$changes[$property] = Json\Encode::value($value, "changes/{$property}");
+		}
+
+		return ['action' => 'reconfigure', 'field' => (string) $this->scope, 'changes' => (object) $changes];
 	}
 }

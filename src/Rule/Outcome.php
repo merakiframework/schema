@@ -26,8 +26,15 @@ use Meraki\Schema\FieldScope;
  * before changing it; now {@see \Meraki\Schema\Rule\Set} does the lookup once and the outcome
  * only knows how to transform what it is given.
  */
-interface Outcome
+interface Outcome extends \JsonSerializable
 {
+	/**
+	 * The outcome as a document writes it: what it does, and to which field.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array;
+
 	/**
 	 * The field this changes, as it should stand afterwards. Returning the same instance is
 	 * how an outcome says it changes nothing about the definition — see {@see Outcome\Ignore}.

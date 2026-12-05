@@ -5,6 +5,7 @@ namespace Meraki\Schema\Rule\Condition;
 
 use Meraki\Schema\Exception\InvalidRule;
 use Meraki\Schema\Field;
+use Meraki\Schema\Json;
 use Meraki\Schema\Scope;
 use Meraki\Schema\ScopeResolver;
 
@@ -87,5 +88,17 @@ final class IsIn extends Comparison
 	protected function expectations(): array
 	{
 		return $this->candidates;
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'type' => Json\Types::ofCondition($this),
+			'scope' => (string) $this->scope,
+			'candidates' => Json\Encode::value($this->candidates, 'in/candidates'),
+		];
 	}
 }

@@ -10,6 +10,7 @@ use Meraki\Schema\Field\Slot\Source;
 use Meraki\Schema\Field\Slot\Type;
 use Meraki\Schema\Field\Slot\Value;
 use Meraki\Schema\FieldName;
+use Meraki\Schema\Json\FieldDocument;
 use Meraki\Schema\Rule\Matcher;
 use Meraki\Schema\ValueScope;
 
@@ -115,6 +116,18 @@ final readonly class Slot extends AtomicField
 		}
 
 		return $this->with(['source' => $source]);
+	}
+
+	/**
+	 * The type of slot is written even though a fresh field built from the same source agrees
+	 * with it. A reader in another language has no source to ask, and needs it to choose between
+	 * a date, a date-time and a time picker.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return FieldDocument::of($this, alwaysWritten: ['slotType']);
 	}
 
 	/**

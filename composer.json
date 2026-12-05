@@ -41,7 +41,6 @@
         "phpstan/phpstan-strict-rules": "^2.0"
     },
     "suggest": {
-        "meraki/schema-json": "Serialize a schema to JSON and back, so one definition can drive non-PHP consumers",
         "meraki/schema-html": "Render a schema as an HTML form, normalize request input, and produce validation messages"
     },
     "bin": [

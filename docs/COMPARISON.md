@@ -13,7 +13,7 @@ validators, or framework-coupled form builders, and nothing in between.
 
 Two consequences follow, and they are the axes on which every comparison below turns:
 
-- **The schema is data.** It serializes (`meraki/schema-json`), so one definition can
+- **The schema is data.** It is written as a JSON document, so one definition can
   drive an HTML form, a JSON API, and a native client without any of them re-declaring
   the rules.
 - **Messages are data too.** Turning `minLength` into "use at least 3 characters" comes from
@@ -59,7 +59,7 @@ system out of the box.
 
 **Pick this over it** when you want the *definition* to be independent of the rendering.
 Symfony form types conflate what a field is with how it is displayed; this library keeps
-them in separate packages, so a schema can be rendered as HTML, serialized as JSON, or
+them apart, so a schema can be written as JSON, rendered as HTML by a separate package, or
 consumed by something that is neither.
 
 ## nette/forms

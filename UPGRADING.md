@@ -12,11 +12,12 @@ know why.
 ### Before you start
 
 - **PHP 8.5 is required.** `2.0` uses clone-with and property hooks; there is no 8.4 fallback.
-- **The ports are not migrated yet.** `meraki/schema-html` and `meraki/schema-json` do not work
-  against `2.0.0-alpha.3`. If you depend on either, stay on `1.14.0` until they are tagged.
-- **Your stored documents still load.** The serialized form is unchanged: `#/fields/x/value` is
-  still the scope wire format, and conditions and outcomes keep their `type`/`action` shapes.
-  This is an API break, not a data break.
+- **`meraki/schema-html` is not migrated yet** and does not work against `2.0.0-alpha.3`. If you
+  depend on it, stay on `1.14.0` until it is tagged.
+- **`meraki/schema-json` is replaced by the core.** `json_encode($schema)` writes a document and
+  `Json\Reader` reads one back — see [Writing a schema down](#writing-a-schema-down).
+- **Stored `1.x` documents do not load as they are.** This is a data break as well as an API one;
+  what changed, and why, is below.
 
 ### The one idea behind every change
 
@@ -669,6 +670,34 @@ nameable. See [The four temporal bounds](docs/API.md#the-four-temporal-bounds).
   every value with "yes", so the field returned a verdict on a question nobody asked. Code that
   asserted `Passed` on an unconfigured `from` or `until` needs to expect `Skipped`.
 
+### Writing a schema down
+
+```php
+// 1.x
+$json = (new JsonSerializer())->serialize($schema);
+$schema = (new JsonDeserializer())->deserialize($json);
+
+// 2.0
+$json = json_encode($schema);
+$schema = (new Json\Reader(sources: [$consultations]))->read($json);
+```
+
+The document is now defined by JSON Schema in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), so a reader in
+another language rebuilds the same schema. A `1.x` document differs from it in five ways, and the
+reader refuses it rather than guessing:
+
+| `1.x` | `2.0` | Why |
+| --- | --- | --- |
+| no version | `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json"` | A reader refuses an edition it does not know instead of misreading it |
+| `"value"` on every field | gone | A submitted or prefilled value is per-request and never belongs to a definition |
+| `min`, `max`, every key always written | `minLength`, `minValue`, … and only what was configured | Names say what they measure; a baseline left out stays the library's to raise |
+| `"target"` on a condition | `"scope"` | One word for a path into the schema, everywhere |
+| `"require"`, `"make_optional"` outcomes | `"reconfigure"` with `"changes": {"optional": false}` | An outcome is the field put through its own withers, whatever they are |
+
+Converting is mechanical — rebuild the schema in PHP from the old document's intent and write it
+again — and there is no converter, because a `1.x` document cannot say which baselines it meant.
+
 ### Two things to know before you store rules
 
 - **Every public property of a field is now wire format.** `ScopeResolver` addresses any public
@@ -682,7 +711,7 @@ nameable. See [The four temporal bounds](docs/API.md#the-four-temporal-bounds).
 
 ### What did not change
 
-Stored documents, the scope wire format, `defaultsTo()`, the constraint vocabulary for the fields
+The scope wire format, `defaultsTo()`, the constraint vocabulary for the fields
 that survived, and the fact that this library does not decide what a failure sounds like. Message
 wording lives in installable MessageFormat 2 packs; with no provider configured the library
 behaves exactly as it did.

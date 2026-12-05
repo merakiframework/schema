@@ -48,4 +48,12 @@ final class Ignore implements Outcome
 	{
 		return $this->scope;
 	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return ['action' => 'ignore', 'field' => (string) $this->scope];
+	}
 }

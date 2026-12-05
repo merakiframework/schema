@@ -373,6 +373,18 @@ final class InvalidConfiguration extends InvalidArgumentException implements Exc
 	}
 
 	/**
+	 * Two sources answering to one id would leave a document naming either, depending on which a
+	 * reader happened to keep.
+	 */
+	public static function sourceIdIsUsedTwice(string $id): self
+	{
+		return new self(
+			"Two slot sources are called '{$id}'. A document names a source by its id, so each needs "
+			. 'its own.',
+		);
+	}
+
+	/**
 	 * Every value one field holds is the same type of slot, and a source of another type would
 	 * change that underneath the values already submitted against the field.
 	 */
