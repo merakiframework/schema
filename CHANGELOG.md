@@ -10,6 +10,43 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### The format's definition and a validator are dev dependencies
+
+`279ee15b` · 2026-12-05
+
+meraki/schema-spec ^1.0 holds v1.json, the JSON Schema that defines the
+documents this library writes; opis/json-schema checks a document against
+it, and supports the 2020-12 draft the definition is written in. Both are
+dev-only: they are what SpecificationTest runs on, and reading or writing a
+schema at runtime needs neither.
+
+The lock gains those two and opis/json-schema's own two, opis/string and
+opis/uri, and changes nothing else.
+
+### Every document written is checked against the format's own definition
+
+`85d26be2` · 2026-12-05
+
+The format is defined outside this library, by JSON Schema in
+meraki/schema-spec, because every implementation reads the same documents
+and none of them owns it. SpecificationTest holds the PHP side to that
+definition from both directions: every document the round-trip sweep
+writes -- one field of each type, and a rule for each condition and
+outcome -- validates against v1.json, and for each field type the keys the
+definition allows are exactly the keys the reader reads. Those are read off
+the reader itself rather than restated, so the test cannot drift from it.
+
+Checked to fail as it should: renaming one key in the definition fails
+both a document and the key comparison for that field type.
+
+It needs meraki/schema-spec and opis/json-schema in require-dev. Those
+arrive in the next commit, once meraki/schema-spec is on Packagist; this
+branch has no pull request until then.
+
+### Update history
+
+`a1616885` · 2026-12-05
+
 ### symfony/filesystem moves past CVE-2026-135803
 
 `669d8850` · 2026-12-05
