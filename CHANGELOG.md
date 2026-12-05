@@ -10,6 +10,36 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A schema says which time zone its days are counted in, and has to
+
+`a99176b7` · 2026-12-05
+
+"Has this card expired" depends on what day it is, and at one instant it
+is two different days depending on where you stand. Counting in UTC was a
+choice nobody made: it called a card expired in New York on the evening of
+its last valid day, and valid in Sydney the morning after.
+
+Definition takes the zone as its second argument, with no default, so
+nobody gets UTC by not choosing. A CreditCard counts days in it -- the
+schema's, when the schema builds the card -- and one built directly takes a
+TimeZoneRegion too. The zone is written in every document as "timeZone"
+and required there, so a card read from a document is judged against the
+same day whatever machine reads it. The clock still is not written: it is
+where *now* comes from on one machine.
+
+A zone is a region named as the time zone database names it. An offset is
+refused, because +10:00 is right for only half the year where daylight
+saving applies -- the same reason a slot is stored as wall-clock time. So
+is a spelling PHP happens to forgive, like australia/sydney, because the
+name travels to readers in other languages; the error gives the database's
+spelling. Calendar and region were considered and left out: every date
+here is ISO 8601, and a region does not name a zone -- Australia has
+several, the United States six.
+
+### Update history
+
+`66862375` · 2026-12-05
+
 ### A schema writes itself down as JSON, and reads back the way code builds it
 
 `574232e8` · 2026-12-05
