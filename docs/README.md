@@ -54,9 +54,11 @@ Each is about one thing, and each runs — `composer test:examples` fails the bu
 
 ## The sibling packages
 
-The core knows nothing about HTTP, HTML or JSON. Those live next door:
+The core knows nothing about HTTP or HTML. It writes both of its JSON documents itself — a schema,
+and what one request came to — and what they may contain is defined next door:
 
 | | |
 | --- | --- |
-| [`meraki/schema-json`](https://github.com/merakiframework/schema-json) | Serialize a schema and read it back |
-| [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a schema as a form, normalize request input, produce messages |
+| [`meraki/schema-spec`](https://github.com/merakiframework/schema-spec) | The definition and resolution formats, as JSON Schema, shared by every implementation |
+| [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a schema as a form, normalize request input |
+| [`meraki/schema-language-english`](https://github.com/merakiframework/schema-language-english) | The English language pack |

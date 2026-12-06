@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Exception\Unwritable;
+use Meraki\Schema\Field\HasParts;
 use Meraki\Schema\Field\Slot;
 use Meraki\Schema\Scope;
+use Meraki\Schema\ValidationStatus;
+use Brick\DateTime\Instant;
 use BackedEnum;
 use JsonSerializable;
 use stdClass;
@@ -25,6 +28,10 @@ use Stringable;
  * - **A slot source** is written as its id. The source is the application's code; its id is how a
  *   reader finds it again.
  *
+ * A value made of parts with no text of its own — an address, an amount of money — is written as
+ * its parts, under the names a submission uses for them. That is how one given in code rather than
+ * submitted is written back in a resolution document.
+ *
  * @internal
  */
 final class Encode
@@ -42,10 +49,38 @@ final class Encode
 			$value instanceof Slot\Source => (string) $value->id,
 			$value instanceof JsonSerializable => self::value($value->jsonSerialize(), $at),
 			$value instanceof Stringable => (string) $value,
+			$value instanceof HasParts => (object) self::each($value->parts(), $at),
 			$value instanceof stdClass => (object) self::each(get_object_vars($value), $at),
 			is_array($value) => self::each($value, $at),
 			default => throw Unwritable::value($at, get_debug_type($value)),
 		};
+	}
+
+	/**
+	 * A verdict as a word: `passed`, `pending`, `skipped` or `failed`.
+	 *
+	 * The enum is backed by integers because its order means something to the aggregates — a
+	 * pending result outranks a failed one when rolling up. A document has no use for the order
+	 * and every use for a word a reader can match without a table.
+	 */
+	public static function status(ValidationStatus $status): string
+	{
+		return strtolower($status->name);
+	}
+
+	/**
+	 * An instant in RFC 3339, in UTC, always with seconds.
+	 *
+	 * Brick writes ISO 8601 and drops the seconds when they are zero, which RFC 3339 does not
+	 * allow and some languages' parsers refuse. A fraction is written only when there is one, and
+	 * only to the digits it needs.
+	 */
+	public static function instant(Instant $instant): string
+	{
+		$nanos = $instant->getNano();
+		$fraction = $nanos === 0 ? '' : '.' . rtrim(sprintf('%09d', $nanos), '0');
+
+		return gmdate('Y-m-d\\TH:i:s', $instant->getEpochSecond()) . $fraction . 'Z';
 	}
 
 	/**

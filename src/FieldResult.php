@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Meraki\Schema;
 
+use Meraki\Schema\Exception\Unwritable;
+
 /**
  * One field's outcome for one request, whatever shape that outcome takes.
  *
@@ -14,7 +16,7 @@ namespace Meraki\Schema;
  * knowing which shape it is. The version before it tested for each concrete result class in turn,
  * which meant every new structured type had to be added to that list before it could be looked up.
  */
-interface FieldResult extends ValidationResult
+interface FieldResult extends ValidationResult, \JsonSerializable
 {
 	/**
 	 * The field this is the outcome for — the *effective* definition, including any change a
@@ -77,4 +79,17 @@ interface FieldResult extends ValidationResult
 	 * would produce a form where the outer errors were translated and the inner ones were blank.
 	 */
 	public function withMessagesFrom(?Message\Translator $translator): static;
+
+	/**
+	 * This field's entry in a resolution document: the field as the rules left it, what was given
+	 * with any secret taken out, where it came from, the shape and every constraint's verdict with
+	 * its limit, the messages, and whether a rule changed the field.
+	 *
+	 * On the interface for the reason {@see self::withMessagesFrom()} is: a result shape somebody
+	 * else wrote has to be writable the same way, or a schema holding one could not be written.
+	 *
+	 * @return array<string, mixed>
+	 * @throws Unwritable if the field, or what was given, has no form in a document
+	 */
+	public function jsonSerialize(): array;
 }

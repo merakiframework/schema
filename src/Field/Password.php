@@ -195,14 +195,23 @@ final readonly class Password extends AtomicField
 		array $appliedOutcomes = [],
 		ValueSource $givenAs = ValueSource::Submitted,
 	): Password\Result {
-		return new Password\Result(
+		return (new Password\Result(
 			$this,
 			$given,
 			$this->resolvedValueFor($given),
 			$appliedOutcomes,
 			$this->sourceOf($given, $givenAs),
 			$this->evaluatedAt(),
-		);
+		))->withResults(...$this->unjudged());
+	}
+
+	/**
+	 * Nothing. Whatever was typed into a password stays in the request — a form never shows it
+	 * again, and a document that held it would be one more place it lives.
+	 */
+	public function redact(#[SensitiveParameter] mixed $given): null
+	{
+		return null;
 	}
 
 	/**

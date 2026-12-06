@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema;
 
 use Meraki\Schema\Exception\InvalidConstraint;
+use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Field\ConstraintValidationResult;
 use Meraki\Schema\Rule\AppliedOutcome;
 use Brick\DateTime\Instant;
@@ -228,6 +229,38 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	public function wasAlteredByRule(): bool
 	{
 		return $this->appliedOutcomes !== [];
+	}
+
+	/**
+	 * This field's entry in a resolution document.
+	 *
+	 * `field` is the effective definition, so a UI draws what the rules left rather than what the
+	 * author wrote. `given` is what arrived — submitted or prefilled — with anything secret taken
+	 * out by the field itself ({@see Field::redact()}); a field standing on its default has
+	 * nothing given, and the default is on `field`.
+	 *
+	 * Every constraint is listed, with the limit it applied: a UI takes `minlength` from here,
+	 * baselines included, which the definition document deliberately never carries. On a field
+	 * resolved for drawing rather than validated, each one is pending.
+	 *
+	 * A shape with structure adds to this rather than replacing it — a collection writes its rows
+	 * under `items` — so every entry has these keys whatever field it is for.
+	 *
+	 * @return array<string, mixed>
+	 * @throws Unwritable if the field, or what was given, has no form in a document
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'field' => $this->field,
+			'given' => Json\Encode::value($this->field->redact($this->given), "#/fields/{$this->field->name}/given"),
+			'source' => $this->source->value,
+			'status' => Json\Encode::status($this->status),
+			'shape' => $this->shape,
+			'constraints' => $this->constraints->results,
+			'messages' => $this->messages,
+			'alteredByRule' => $this->wasAlteredByRule(),
+		];
 	}
 
 	/**

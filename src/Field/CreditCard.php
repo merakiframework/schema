@@ -135,6 +135,35 @@ final readonly class CreditCard extends AtomicField
 	}
 
 	/**
+	 * The expiry and the name, which are what the user typed and can be shown again. The number
+	 * and the security code have to be typed again, which is how every payment form already
+	 * behaves.
+	 *
+	 * Only a record can be taken apart. Anything else that arrived — a bare string, a list — was
+	 * meant to be a card and may well be its number, so nothing of it is repeated. The submission
+	 * itself is left alone: this builds a copy.
+	 */
+	public function redact(#[SensitiveParameter] mixed $given): ?object
+	{
+		$parts = match (true) {
+			$given instanceof Value => $given->parts(),
+			is_object($given) => get_object_vars($given),
+			default => null,
+		};
+
+		if ($parts === null) {
+			return null;
+		}
+
+		unset($parts['number'], $parts['security_code']);
+
+		return (object) array_map(
+			static fn(mixed $part): mixed => $part instanceof LocalDate ? (string) $part : $part,
+			$parts,
+		);
+	}
+
+	/**
 	 * @param object|Value $value a record of the card's parts, or a {@see Value} already built
 	 */
 	protected function parse(#[SensitiveParameter] mixed $value): Value

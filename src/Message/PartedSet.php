@@ -105,4 +105,26 @@ final class PartedSet extends Set
 
 		return $this->byPart[$part] ?? new FlatSet();
 	}
+
+	/**
+	 * What is wrong with the whole value, then each part that has something wrong with it, in the
+	 * order the value declares its parts.
+	 *
+	 * `parts` is an object even when empty, so a reader in a language that tells maps from lists
+	 * never meets `[]` where it expected `{}`.
+	 *
+	 * @return array{whole: list<string>, parts: object}
+	 */
+	public function jsonSerialize(): array
+	{
+		$parts = [];
+
+		foreach ($this->partNames as $part) {
+			if (isset($this->byPart[$part])) {
+				$parts[$part] = $this->byPart[$part]->all;
+			}
+		}
+
+		return ['whole' => $this->whole->all, 'parts' => (object) $parts];
+	}
 }

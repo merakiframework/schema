@@ -40,7 +40,7 @@ use Traversable;
  *
  * @implements IteratorAggregate<int, string>
  */
-abstract class Set implements IteratorAggregate, Countable
+abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 {
 	/**
 	 * Everything there is to say about a resolved field, asked of one language.
@@ -137,4 +137,13 @@ abstract class Set implements IteratorAggregate, Countable
 	{
 		return count($this->all);
 	}
+
+	/**
+	 * The set as a resolution document writes it: a list of sentences for a field holding one
+	 * value, and `{"whole": […], "parts": {…}}` for one made of parts — the field deciding which,
+	 * exactly as it decides the class here.
+	 *
+	 * @return array<array-key, mixed>
+	 */
+	abstract public function jsonSerialize(): array;
 }

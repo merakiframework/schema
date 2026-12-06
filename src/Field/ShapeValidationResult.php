@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Meraki\Schema\Field;
 
+use Meraki\Schema\Json;
 use Meraki\Schema\ValidationResult;
 use Meraki\Schema\ValidationStatus;
 
@@ -32,7 +33,7 @@ use Meraki\Schema\ValidationStatus;
  * different sentences, and the only way to tell them apart used to be inspecting `$given` at the
  * call site.
  */
-final class ShapeValidationResult implements ValidationResult
+final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 {
 	private function __construct(
 		public readonly ValidationStatus $status,
@@ -69,6 +70,23 @@ final class ShapeValidationResult implements ValidationResult
 	public static function pending(): self
 	{
 		return new self(ValidationStatus::Pending);
+	}
+
+	/**
+	 * One word for the verdict and, when it failed, which way: `passed`, `pending`, `skipped`,
+	 * `missing` or `unreadable`.
+	 *
+	 * The two failures are written as themselves rather than as `failed` because a UI needs them
+	 * apart more than it needs the word "failed" — "this is required" and "that is not a date" are
+	 * different sentences. A failure always says which, so five words cover every case.
+	 */
+	public function jsonSerialize(): string
+	{
+		return match ($this->problem) {
+			ShapeProblem::Missing => 'missing',
+			ShapeProblem::Unreadable => 'unreadable',
+			null => Json\Encode::status($this->status),
+		};
 	}
 
 	public function passed(): bool

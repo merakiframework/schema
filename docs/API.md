@@ -23,6 +23,7 @@ tests are right.
 - [Field decisions worth knowing](#field-decisions-worth-knowing)
 - [Writing a schema down](#writing-a-schema-down)
 - [Reading a result](#reading-a-result)
+- [A result written down](#a-result-written-down)
 - [Constraints](#constraints)
 - [Scopes](#scopes)
 - [What raises, and what does not](#what-raises-and-what-does-not)
@@ -215,6 +216,11 @@ depending on who validated it, silently, with nothing in the document to compare
 
 It is the most important unsolved problem here and it grows with adoption. Tracked in
 [ROADMAP.md](ROADMAP.md).
+
+**A UI never meets it.** A [resolution document](#a-result-written-down) lists every constraint
+with the limit this library applied, baselines included, so a form drawn in another language shows
+the same floor without knowing one. The problem is left to a second *validator* — another language
+judging the same definition itself — which a UI no longer needs to be.
 
 `meraki/schema-json` wrote `min`/`max` for everything in `1.x`, so this is a real change in what a
 document contains, not only a naming one.
@@ -607,6 +613,98 @@ $schema->validate($data, prefilledWith: $known, policy: PrefillPolicy::Trusted);
 longer satisfy it should surface so the user can fix them. `Trusted` is for a value the application
 vouches for and the user was never asked about — but note the shape still has to pass. Trust says a
 value meets the *rules*, not that the field can read it.
+
+## A result written down
+
+```php
+// GET — the blank form
+return json_encode($schema->resolve());
+
+// POST — the answers, judged
+return json_encode($schema->validate($data, locale: $locale, messages: $provider));
+```
+
+That is the **resolution document**: what the schema made of one request, written for a UI in any
+language. It is defined by `resolution-v1.json` in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), next to the
+definition format.
+
+```json
+{
+    "$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/resolution-v1.json",
+    "definition": {"name": "booking", "timeZone": "Australia/Sydney", "fingerprint": "sha256:…"},
+    "locale": "en",
+    "evaluatedAt": "2026-12-06T01:00:00Z",
+    "status": "failed",
+    "fields": [
+        {
+            "field": {"type": "slot", "name": "appointment", "source": "extended_consult", "slotType": "date-time"},
+            "given": "2026-10-13T10:20",
+            "source": "submitted",
+            "status": "failed",
+            "shape": "passed",
+            "constraints": [{"name": "available", "status": "failed", "bound": "extended_consult"}],
+            "messages": [],
+            "alteredByRule": true
+        },
+        {
+            "field": {"type": "password", "name": "secret"},
+            "given": null,
+            "source": "submitted",
+            "status": "failed",
+            "shape": "passed",
+            "constraints": [
+                {"name": "minLength", "status": "failed", "bound": 8},
+                {"name": "maxLength", "status": "skipped"}
+            ],
+            "messages": ["Choose a passphrase of at least 8 characters."],
+            "alteredByRule": false
+        }
+    ]
+}
+```
+
+**A UI draws from this and nothing else.** It never applies a rule, knows a baseline or reads a
+language pack, so a form can be drawn in JavaScript, Swift or anything else without rebuilding this
+library there. The server that holds the schema does the judging; the UI sends answers and draws
+what comes back. Live checking is the same thing on `change`.
+
+**Each field as the rules left it.** `field` is the effective definition for this request, in the
+definition format — above, asking for the extended consult moved the slot to another source, and a
+UI reading `source` fetches the right weeks without knowing a rule exists. `alteredByRule` says the
+change was a rule's rather than the author's.
+
+**Every constraint, with its limit — pending ones too.** `resolve()` lists each constraint a field
+applies as pending, carrying its bound, so the blank form is the same document with every status
+`pending`. That is where a UI gets `minlength="8"` for a password nobody configured: baselines
+reach a UI here, and never through the definition document.
+
+**`shape` is one word:** `passed`, `pending`, `skipped`, `missing` or `unreadable`. The two failures
+are written as themselves because "this is required" and "that is not a date" are different
+sentences.
+
+**Messages already worded**, in `locale` — the language the provider actually had, or `null` when
+nothing was worded. A field with named parts writes `{"whole": […], "parts": {"postal_code": […]}}`;
+any other field writes a list. The field decides the shape, as it decides
+[`FlatSet` or `PartedSet`](#messages-are-applied-to-the-verdicts-never-fed-into-them). Each
+constraint carries its name, part and bound for a UI that prefers its own wording.
+
+**`given` is what arrived, with secrets taken out.** Submitted or prefilled — `source` says which.
+A field standing on its default has nothing given; the default is on `field`. What a field holds
+secret it never writes, because a document gets logged and cached: a password's `given` is always
+`null`, and a card keeps its expiry and name but not its number or security code. Each field
+decides through `Field::redact()`; a collection asks each template field about its own cell, and
+anything that cannot be told apart from a secret is withheld whole.
+
+**The definition is named by fingerprint.** `$schema->fingerprint()` is `sha256:` and the SHA-256
+of the definition document in [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical form —
+keys sorted, no whitespace, numbers as JavaScript writes them — so any language with a JCS library
+works out the same hash from the same document. A UI that stored the definition can tell whether an
+answer was given against the one it holds. A result names the definition as it was when it was
+judged; a field added afterwards is a different definition.
+
+**Nothing reads it back.** A resolution is an answer, not a schema; `Json\Reader` reads definitions
+only, and refuses a resolution's `$schema`.
 
 ## Constraints
 

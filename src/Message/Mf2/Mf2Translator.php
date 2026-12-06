@@ -155,7 +155,7 @@ final class Mf2Translator implements Translator
 	 * The separators are the pack's own, because "a, b or c" is an English shape and not a
 	 * universal one.
 	 *
-	 * @param string|int|float|bool|list<string>|null $bound
+	 * @param string|int|float|bool|list<string|int>|null $bound
 	 */
 	private function boundAsText(string|int|float|bool|array|null $bound): string
 	{

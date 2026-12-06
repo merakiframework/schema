@@ -265,10 +265,22 @@ final class Definition implements \JsonSerializable
 			$results[] = ($translator !== null && $result instanceof FieldResult) ? $result->withMessagesFrom($translator) : $result;
 		}
 
-		// Off the working copy, not this schema: the instant a result records comes from whatever
-		// judged it. The same clock today, and reading it here is what keeps that so — a copy
-		// that had lost it would answer from a fresh SystemClock, and nothing would say so.
-		return new SchemaValidationResult($working->clock->getTime(), ...$results);
+		// The instant comes off the working copy, not this schema: it is whatever judged the
+		// request that says when. The same clock today, and reading it there is what keeps that so
+		// — a copy that had lost it would answer from a fresh SystemClock, and nothing would say so.
+		//
+		// The definition is this schema, though, not the copy. The copy holds what the rules made
+		// of it for one request, which every field result already carries; the result names the
+		// definition as the author wrote it, because that is what a stored copy elsewhere is.
+		//
+		// A language with no wording is no language: Silence answers for a tag it was asked about
+		// and says nothing, and a document claiming its messages were in that language would lie.
+		return new SchemaValidationResult(
+			$this,
+			$working->clock->getTime(),
+			($translator === null || $translator instanceof Message\Silence) ? null : $translator->locale,
+			...$results,
+		);
 	}
 
 	/**

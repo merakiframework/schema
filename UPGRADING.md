@@ -704,6 +704,18 @@ reader refuses it rather than guessing:
 Converting is mechanical — rebuild the schema in PHP from the old document's intent and write it
 again — and there is no converter, because a `1.x` document cannot say which baselines it meant.
 
+### Sending a result to a UI
+
+New in 2.0, with nothing in `1.x` to migrate from: `json_encode($result)` writes a **resolution
+document** — each field as the rules left it, what was given with secrets withheld, every
+constraint's verdict and limit, and the messages already worded. A UI in any language draws the
+form from that alone. `json_encode($schema->resolve())` is the blank form in the same shape.
+
+If a `1.x` JSON API of yours maps validation results onto an error format of its own, this is what
+replaces that mapping. It is defined by `resolution-v1.json` in
+[merakiframework/schema-spec](https://github.com/merakiframework/schema-spec); see
+[docs/API.md](docs/API.md#a-result-written-down).
+
 ### Two things to know before you store rules
 
 - **Every public property of a field is now wire format.** `ScopeResolver` addresses any public

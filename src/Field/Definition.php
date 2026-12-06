@@ -343,6 +343,33 @@ trait Definition
 	}
 
 	/**
+	 * What a field resolved to draw a form reports before anything is judged: the shape pending,
+	 * and every constraint pending with the limit it will apply.
+	 *
+	 * Reported rather than left empty because the limits are what drawing needs — `minlength`, a
+	 * hint beside the input — and a renderer reading them here reads them the same way whether it
+	 * holds a result in PHP or a resolution document in another language. Every lifecycle's
+	 * `resolve()` attaches these, so the three of them cannot drift.
+	 *
+	 * @return list<ShapeValidationResult|ConstraintValidationResult>
+	 */
+	final protected function unjudged(): array
+	{
+		return [ShapeValidationResult::pending(), ...$this->constraints->allPending()];
+	}
+
+	/**
+	 * What of a submission may be repeated outside the request that carried it — everything, for
+	 * a field holding no secret.
+	 *
+	 * @see Field::redact()
+	 */
+	public function redact(mixed $given): mixed
+	{
+		return $given;
+	}
+
+	/**
 	 * Runs a parse on the request path, where an unreadable value is an answer.
 	 *
 	 * The one place a {@see MalformedValue} becomes a `null`, and the reason a field author

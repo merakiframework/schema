@@ -50,7 +50,8 @@ abstract readonly class AtomicField implements Field
 	 * field concurrently with different values cannot interfere.
 	 *
 	 * The result is {@see ValidationStatus::Pending}: a form is rendered before it is submitted,
-	 * and that state needs a name.
+	 * and that state needs a name. Every constraint is listed as pending, with its limit, because
+	 * the limits are what drawing the form needs.
 	 *
 	 * @param AcceptedType|null $given exactly what was submitted, or null if nothing was
 	 * @param list<Rule\AppliedOutcome> $appliedOutcomes rules that altered this field
@@ -60,14 +61,14 @@ abstract readonly class AtomicField implements Field
 		array $appliedOutcomes = [],
 		ValueSource $givenAs = ValueSource::Submitted,
 	): AggregatedValidationResult {
-		return new ResolvedField(
+		return (new ResolvedField(
 			$this,
 			$given,
 			$this->resolvedValueFor($given),
 			$appliedOutcomes,
 			$this->sourceOf($given, $givenAs),
 			$this->evaluatedAt(),
-		);
+		))->withResults(...$this->unjudged());
 	}
 
 	/**
