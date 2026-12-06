@@ -243,8 +243,9 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	 * baselines included, which the definition document deliberately never carries. On a field
 	 * resolved for drawing rather than validated, each one is pending.
 	 *
-	 * A shape with structure adds to this rather than replacing it — a collection writes its rows
-	 * under `items` — so every entry has these keys whatever field it is for.
+	 * A field with more to say adds to this rather than replacing it — a collection writes its rows
+	 * under `items`, a password the tier its secret reached under `strength` — so every entry has
+	 * these keys whatever field it is for.
 	 *
 	 * @return array<string, mixed>
 	 * @throws Unwritable if the field, or what was given, has no form in a document

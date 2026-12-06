@@ -1342,12 +1342,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/merakiframework/schema-spec.git",
-                "reference": "8eaceb7fed22250ca27d894740b06dcbae83eb27"
+                "reference": "2a10b80f5d1d6a69f22a7f0b1596f70d30297c07"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/8eaceb7fed22250ca27d894740b06dcbae83eb27",
-                "reference": "8eaceb7fed22250ca27d894740b06dcbae83eb27",
+                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/2a10b80f5d1d6a69f22a7f0b1596f70d30297c07",
+                "reference": "2a10b80f5d1d6a69f22a7f0b1596f70d30297c07",
                 "shasum": ""
             },
             "default-branch": true,
@@ -1368,7 +1368,7 @@
                 "issues": "https://github.com/merakiframework/schema-spec/issues",
                 "source": "https://github.com/merakiframework/schema-spec"
             },
-            "time": "2026-12-06T04:18:37+00:00"
+            "time": "2026-12-06T10:31:37+00:00"
         },
         {
             "name": "myclabs/deep-copy",

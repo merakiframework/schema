@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Meraki\Schema\Field\Password;
 
+use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Field\Password;
 use Meraki\Schema\ResolvedField;
 use Meraki\Schema\ValidationResult;
@@ -14,9 +15,10 @@ use SensitiveParameter;
  * A password resolved against one request, plus the one measurement only this field can make.
  *
  * `minStrength` answers "is it strong enough", which is a verdict. {@see self::$entropy} answers
- * "how strong is it", which is a number — and a form needs the number to draw a strength meter
- * whether or not a threshold was set, or when the secret failed a *different* constraint. Reading
- * it off the constraint result cannot work: a skipped constraint carries no measurement.
+ * "how strong is it", which is a number, and {@see self::$strength} names the tier that number
+ * reaches — and a form needs one or the other to draw a strength meter whether or not a threshold
+ * was set, or when the secret failed a *different* constraint. Reading it off the constraint
+ * result cannot work: a skipped constraint carries no measurement.
  *
  * Why a subclass rather than a property on {@see ResolvedField}: entropy is meaningless for a date
  * or a postcode, and a base class carrying every field's diagnostics would grow one property per
@@ -64,6 +66,35 @@ final class Result extends ResolvedField
 
 			return $this->measured;
 		}
+	}
+
+	/**
+	 * The most demanding {@see Strength} the submitted secret reaches, or `null` when it reaches
+	 * none or there was nothing to measure.
+	 *
+	 * {@see self::$entropy} in the domain's own words: the tiers an author already uses for
+	 * `minStrength`, on the same thresholds, so a meter labelled from this agrees with the verdict
+	 * beside it. Measuring is the same one measurement, taken when either is first read.
+	 */
+	public ?Strength $strength {
+		get => $this->entropy === null ? null : Strength::reachedBy($this->entropy);
+	}
+
+	/**
+	 * The entry any field writes, plus `strength`: the tier the secret reached, by name, or null.
+	 *
+	 * The tier and not the bits. The bits are on zxcvbn's scale, which another implementation of
+	 * the format could not reproduce and a UI could not label without knowing the thresholds; a
+	 * tier is the vocabulary the definition already uses. Always present on a password's entry,
+	 * null included, so a reader can tell "no tier" from "not a password". Writing it measures the
+	 * secret if nothing has yet, which loads zxcvbn's dictionaries once per process.
+	 *
+	 * @return array<string, mixed>
+	 * @throws Unwritable if the field, or what was given, has no form in a document
+	 */
+	public function jsonSerialize(): array
+	{
+		return [...parent::jsonSerialize(), 'strength' => $this->strength?->value];
 	}
 
 	/**

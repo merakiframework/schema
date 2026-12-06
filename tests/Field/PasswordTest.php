@@ -206,6 +206,84 @@ final class PasswordTest extends FieldTestCase
 		$this->assertFalse(Strength::Weak->meets(Strength::Strong));
 	}
 
+	/** @return iterable<string, array{int, ?Strength}> */
+	public static function bitsAndTiers(): iterable
+	{
+		yield 'nothing' => [0, null];
+		yield 'just short of weak' => [19, null];
+		yield 'weak' => [20, Strength::Weak];
+		yield 'just short of moderate' => [29, Strength::Weak];
+		yield 'moderate' => [30, Strength::Moderate];
+		yield 'just short of strong' => [39, Strength::Moderate];
+		yield 'strong' => [40, Strength::Strong];
+		yield 'just short of paranoid' => [59, Strength::Strong];
+		yield 'paranoid' => [60, Strength::Paranoid];
+		yield 'just short of cryptographic' => [89, Strength::Paranoid];
+		yield 'cryptographic' => [90, Strength::Cryptographic];
+		yield 'past every tier' => [128, Strength::Cryptographic];
+	}
+
+	#[Test]
+	#[DataProvider('bitsAndTiers')]
+	public function the_tier_reached_is_the_highest_one_the_bits_clear(int $bits, ?Strength $tier): void
+	{
+		$this->assertSame($tier, Strength::reachedBy($bits));
+	}
+
+	#[Test]
+	public function every_tier_is_reached_at_its_own_threshold(): void
+	{
+		foreach (Strength::cases() as $tier) {
+			$this->assertSame($tier, Strength::reachedBy($tier->asBits()), $tier->value);
+		}
+	}
+
+	/**
+	 * The measurement in the domain's own words. A strength meter wants a label, and the tiers are
+	 * the labels an author already uses for `minStrength`; the bits are on zxcvbn's scale and mean
+	 * nothing to a reader who does not know it.
+	 */
+	#[Test]
+	public function a_result_says_which_tier_the_secret_reached(): void
+	{
+		$field = $this->createField();
+
+		$this->assertSame(Strength::Moderate, $field->validate('Tr0ub4dor&3')->strength);
+		$this->assertSame(Strength::Strong, $field->validate('J#9vK@2mQ!7xZ&4p')->strength);
+		$this->assertSame(Strength::Paranoid, $field->validate('correct horse battery staple')->strength);
+		$this->assertNull($field->validate('password')->strength, 'below every tier');
+	}
+
+	#[Test]
+	public function nothing_submitted_means_no_tier_either(): void
+	{
+		$field = $this->createField();
+
+		$this->assertNull($field->validate(null)->strength);
+		$this->assertNull($field->resolve(null)->strength, 'nor when a form is merely being rendered');
+	}
+
+	/**
+	 * The tier a result reports and the floor a field enforces come from the same bits and the
+	 * same thresholds. A meter that said "strong" beside a "not strong enough" message would be
+	 * worse than no meter.
+	 */
+	#[Test]
+	public function a_secret_passes_a_floor_exactly_when_the_tier_it_reached_meets_it(): void
+	{
+		foreach (['password', 'Tr0ub4dor&3', 'J#9vK@2mQ!7xZ&4p', 'correct horse battery staple'] as $secret) {
+			foreach (Strength::cases() as $floor) {
+				$resolved = $this->createField()->minStrengthOf($floor)->validate($secret);
+
+				if ($resolved->strength?->meets($floor) ?? false) {
+					$this->assertConstraintValidationResultPassed('minStrength', $resolved);
+				} else {
+					$this->assertConstraintValidationResultFailed('minStrength', $resolved);
+				}
+			}
+		}
+	}
+
 	#[Test]
 	public function there_is_no_tier_meaning_no_requirement(): void
 	{

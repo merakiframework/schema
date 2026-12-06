@@ -397,8 +397,8 @@ echo json_encode($schema->validate($data, locale: 'en-AU', messages: $provider))
 ```
 
 A UI in JavaScript, Swift or anything else draws from that document alone: each field as the rules
-left it, what was typed (never a password or a card number), every limit, and the messages already
-worded. It sends answers back and draws what it is given; nothing on that side validates. See
+left it, what was typed (never a password or a card number), every limit, how strong a password
+was, and the messages already worded. It sends answers back and draws what it is given; nothing on that side validates. See
 [API.md](API.md#a-result-written-down).
 
 ## Was this required by a rule, or by me?

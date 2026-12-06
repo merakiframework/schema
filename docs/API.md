@@ -658,7 +658,8 @@ definition format.
                 {"name": "maxLength", "status": "skipped"}
             ],
             "messages": ["Choose a passphrase of at least 8 characters."],
-            "alteredByRule": false
+            "alteredByRule": false,
+            "strength": null
         }
     ]
 }
@@ -695,6 +696,16 @@ secret it never writes, because a document gets logged and cached: a password's 
 `null`, and a card keeps its expiry and name but not its number or security code. Each field
 decides through `Field::redact()`; a collection asks each template field about its own cell, and
 anything that cannot be told apart from a secret is withheld whole.
+
+**A password says how strong, not what.** A password's entry adds `strength`: the most demanding
+[`minStrength`](#the-field-surface) tier its secret reached — `weak` up to `cryptographic` — for a
+strength meter, measured whether or not the field asks for a floor and whatever the verdict. `null`
+means no tier to report: nothing was measured (the shape is then not `passed`), or the secret fell
+below `weak`, as the too-short secret above did. The tier is the one `$result->strength` gives on
+the PHP side, and it is on the same thresholds as the floor, so a meter labelled from it never
+contradicts the `minStrength` verdict beside it. The bits behind it (`$result->entropy`) are not
+written: they are on zxcvbn's scale, which another implementation could not reproduce. A
+collection's entry adds `items` the same way, and no other entry carries either.
 
 **The definition is named by fingerprint.** `$schema->fingerprint()` is `sha256:` and the SHA-256
 of the definition document in [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical form —
