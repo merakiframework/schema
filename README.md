@@ -19,8 +19,9 @@
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Define a form **once** — its fields, their constraints, and the rules that wire them together —
-and validate input against that description. The core knows nothing about HTTP or HTML, and
-writes a schema down as a JSON document any language can read back.
+and validate input against that description. The core knows nothing about HTTP or HTML. It writes
+a schema down as a JSON document any language can read back, and what one request came to as a
+document any UI can draw a form from without validating anything itself.
 
 ```php
 $schema = new Definition('Australia/Sydney', 'signup');
@@ -43,17 +44,17 @@ $result->anyFailed();   // false
 | Package | Responsibility |
 | --- | --- |
 | [`meraki/schema`](https://github.com/merakiframework/schema) | Define and validate schemas (this package) |
-| [`schema-spec`](https://github.com/merakiframework/schema-spec) | The JSON document format, as JSON Schema, shared by every implementation |
+| [`schema-spec`](https://github.com/merakiframework/schema-spec) | The JSON document formats — a definition, and the resolution of one request — as JSON Schema, shared by every implementation |
 | [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a form, normalize request input, produce messages |
 
 ## Why this library
 
 | Instead of | You get |
 | --- | --- |
-| Re-declaring the same rules in PHP and again in JavaScript | One definition that serializes |
+| Re-declaring the same rules in PHP and again in JavaScript | One definition that serializes, and a resolution document a UI in any language draws from without re-implementing a rule |
 | A regex that approximates a postcode | Per-country rules from libaddressinput, phone numbers from libphonenumber |
 | `'age' => 'required\|integer\|min:18'` | Typed field objects your IDE and analyser can see |
-| A validator welded to one framework | A core that knows nothing about HTTP, HTML or JSON |
+| A validator welded to one framework | A core that knows nothing about HTTP or HTML |
 | Registering a custom type with a factory | A class. Nothing to register — see [EXTENDING.md](docs/EXTENDING.md) |
 
 **The honest counterweight.** It is far less proven than any mature alternative, and its messages

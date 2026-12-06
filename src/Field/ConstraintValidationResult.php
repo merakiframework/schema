@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Meraki\Schema\Field;
 
+use Meraki\Schema\Json;
 use Meraki\Schema\ValidationResult;
 use Meraki\Schema\ValidationStatus;
 
@@ -22,13 +23,13 @@ use Meraki\Schema\ValidationStatus;
  *   computed bound reportable at all — a per-country postal format has no property to point
  *   at.
  */
-final class ConstraintValidationResult implements ValidationResult
+final class ConstraintValidationResult implements ValidationResult, \JsonSerializable
 {
 	/**
 	 * @param string $name what was checked, e.g. `minLength`
 	 * @param string|null $part the part of a structured value this concerns, e.g. `postalCode`;
 	 *        null when it concerns the whole value
-	 * @param string|int|float|bool|list<string>|null $bound the limit that applied, ready to
+	 * @param string|int|float|bool|list<string|int>|null $bound the limit that applied, ready to
 	 *        put in a message; null when there is nothing to interpolate
 	 */
 	public function __construct(
@@ -40,7 +41,7 @@ final class ConstraintValidationResult implements ValidationResult
 	}
 
 	/**
-	 * @param string|int|float|bool|list<string>|null $bound
+	 * @param string|int|float|bool|list<string|int>|null $bound
 	 */
 	public static function pass(
 		string $name,
@@ -51,7 +52,7 @@ final class ConstraintValidationResult implements ValidationResult
 	}
 
 	/**
-	 * @param string|int|float|bool|list<string>|null $bound
+	 * @param string|int|float|bool|list<string|int>|null $bound
 	 */
 	public static function fail(
 		string $name,
@@ -62,7 +63,7 @@ final class ConstraintValidationResult implements ValidationResult
 	}
 
 	/**
-	 * @param string|int|float|bool|list<string>|null $bound
+	 * @param string|int|float|bool|list<string|int>|null $bound
 	 */
 	public static function skip(
 		string $name,
@@ -70,6 +71,43 @@ final class ConstraintValidationResult implements ValidationResult
 		string|int|float|bool|array|null $bound = null,
 	): self {
 		return new self(ValidationStatus::Skipped, $name, $part, $bound);
+	}
+
+	/**
+	 * Not judged yet: a field resolved to draw a form, carrying the limit it will apply.
+	 *
+	 * @param string|int|float|bool|list<string|int>|null $bound
+	 */
+	public static function pending(
+		string $name,
+		?string $part = null,
+		string|int|float|bool|array|null $bound = null,
+	): self {
+		return new self(ValidationStatus::Pending, $name, $part, $bound);
+	}
+
+	/**
+	 * `{"name": …, "status": …}`, with `part` and `bound` when there is one.
+	 *
+	 * Absent rather than null, so a reader asks one question — is it there — and never has to
+	 * tell "no limit" from "a limit of nothing". A bound of `0` or `false` is a limit and is
+	 * written.
+	 *
+	 * @return array{name: string, status: string, part?: string, bound?: string|int|float|bool|list<string|int>}
+	 */
+	public function jsonSerialize(): array
+	{
+		$written = ['name' => $this->name, 'status' => Json\Encode::status($this->status)];
+
+		if ($this->part !== null) {
+			$written['part'] = $this->part;
+		}
+
+		if ($this->bound !== null) {
+			$written['bound'] = $this->bound;
+		}
+
+		return $written;
 	}
 
 	public function passed(): bool

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field\Collection;
 
 use Meraki\Schema\AggregatedValidationResult;
+use Meraki\Schema\Json;
 use Meraki\Schema\Message;
 use Meraki\Schema\ResolvedField;
 
@@ -18,7 +19,7 @@ use Meraki\Schema\ResolvedField;
  *
  * @extends AggregatedValidationResult<ResolvedField>
  */
-final class Item extends AggregatedValidationResult
+final class Item extends AggregatedValidationResult implements \JsonSerializable
 {
 	/**
 	 * @param string $key the name the row arrived under — `['first_night' => …]` gives
@@ -33,6 +34,20 @@ final class Item extends AggregatedValidationResult
 		ResolvedField ...$fields,
 	) {
 		parent::__construct(...$fields);
+	}
+
+	/**
+	 * `{"key": …, "status": …, "fields": […]}`, each field written as a schema's are.
+	 *
+	 * @return array{key: string, status: string, fields: list<ResolvedField>}
+	 */
+	public function jsonSerialize(): array
+	{
+		return [
+			'key' => $this->key,
+			'status' => Json\Encode::status($this->status),
+			'fields' => $this->results,
+		];
 	}
 
 	/**

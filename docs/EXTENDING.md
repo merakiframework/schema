@@ -270,7 +270,13 @@ that asks what *day* it is also needs `BuildsFields::$timeZone`, which is public
 **Writing it down.** A field type of your own has no form in the JSON document, and writing a schema
 that holds one raises `Exception\Unwritable`. That is deliberate: the format describes the types
 this library ships, so a reader in any language knows every type it can meet, and a document is
-never written that no reader could rebuild. A schema you only validate in PHP is unaffected.
+never written that no reader could rebuild. A schema you only validate in PHP is unaffected. The
+same holds for a result: a resolution writes each field in the document format, so one holding
+your field raises the same exception.
+
+**Secrets.** If your field takes one, override `redact()` and return only what may be repeated
+outside the request — `null` if nothing. The trait repeats everything, which is right for an ISBN
+and wrong for a PIN.
 
 **Rendering.** `meraki/schema-html` dispatches per type, so a type it has never heard of needs a
 case registering with it. `registerFieldRenderer()` is the documented hook.

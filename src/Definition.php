@@ -265,10 +265,22 @@ final class Definition implements \JsonSerializable
 			$results[] = ($translator !== null && $result instanceof FieldResult) ? $result->withMessagesFrom($translator) : $result;
 		}
 
-		// Off the working copy, not this schema: the instant a result records comes from whatever
-		// judged it. The same clock today, and reading it here is what keeps that so — a copy
-		// that had lost it would answer from a fresh SystemClock, and nothing would say so.
-		return new SchemaValidationResult($working->clock->getTime(), ...$results);
+		// The instant comes off the working copy, not this schema: it is whatever judged the
+		// request that says when. The same clock today, and reading it there is what keeps that so
+		// — a copy that had lost it would answer from a fresh SystemClock, and nothing would say so.
+		//
+		// The definition is this schema, though, not the copy. The copy holds what the rules made
+		// of it for one request, which every field result already carries; the result names the
+		// definition as the author wrote it, because that is what a stored copy elsewhere is.
+		//
+		// A language with no wording is no language: Silence answers for a tag it was asked about
+		// and says nothing, and a document claiming its messages were in that language would lie.
+		return new SchemaValidationResult(
+			$this,
+			$working->clock->getTime(),
+			($translator === null || $translator instanceof Message\Silence) ? null : $translator->locale,
+			...$results,
+		);
 	}
 
 	/**
@@ -467,5 +479,25 @@ final class Definition implements \JsonSerializable
 			'fields' => array_values($this->fields->toArray()),
 			'rules' => $this->rules->jsonSerialize(),
 		];
+	}
+
+	/**
+	 * Which definition this is, as a hash of its document: `sha256:` and 64 hex digits.
+	 *
+	 * Taken over the document in RFC 8785 canonical form, so any language can work it out from the
+	 * same document — sorted keys, no whitespace, numbers as JavaScript prints them. Two
+	 * definitions that write the same document share one; a field added, a bound moved or the
+	 * zone changed gives another.
+	 *
+	 * A resolution document names its definition by this, so a UI that stored the definition can
+	 * tell whether an answer was given against the one it holds. Computed when asked, never
+	 * cached: a definition can still gain fields and rules, and a stale fingerprint would say two
+	 * different definitions were one.
+	 *
+	 * @throws Unwritable if something the schema holds has no form in a document
+	 */
+	public function fingerprint(): string
+	{
+		return 'sha256:' . hash('sha256', Json\Canonical::of($this));
 	}
 }

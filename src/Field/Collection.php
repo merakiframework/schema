@@ -279,6 +279,7 @@ final readonly class Collection implements Field
 			$this->sourceOf($given, $givenAs),
 			$this->evaluatedAt(),
 			$this->eachItem($given, static fn(Field $f, mixed $v, array $o): ResolvedField => self::resolvedLeaf($f, $v, $o)),
+			...$this->unjudged(),
 		);
 	}
 
@@ -346,6 +347,47 @@ final readonly class Collection implements Field
 		);
 	}
 
+
+	/**
+	 * Every row, each cell asked of the template field it belongs to — so a password inside a row
+	 * is withheld there, and a cell the template does not name is repeated as it arrived.
+	 *
+	 * Only what this field can read is taken apart: a list of named rows, each a record. A row
+	 * that is not a record names no field, so nothing in it can be told apart as a secret and it
+	 * is withheld whole; so is anything given that is not a list of rows at all.
+	 *
+	 * @return array<array-key, object|null>|null
+	 */
+	public function redact(mixed $given): ?array
+	{
+		if (!is_array($given)) {
+			return null;
+		}
+
+		$redacted = [];
+
+		foreach ($given as $key => $row) {
+			if (!is_object($row)) {
+				$redacted[$key] = null;
+
+				continue;
+			}
+
+			$cells = get_object_vars($row);
+
+			foreach ($this->template as $field) {
+				$name = (string) $field->name;
+
+				if (array_key_exists($name, $cells)) {
+					$cells[$name] = $field->redact($cells[$name]);
+				}
+			}
+
+			$redacted[$key] = (object) $cells;
+		}
+
+		return $redacted;
+	}
 
 	/**
 	 * What a rule may ask about this field: a list is compared and counted, not ranked; isEmpty already reads its length.

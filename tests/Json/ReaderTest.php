@@ -65,6 +65,9 @@ final class ReaderTest extends TestCase
 		yield 'a version this library does not read' => [
 			'{"$schema": "https://example.test/v9.json", "name": "test", "timeZone": "UTC", "fields": [], "rules": []}',
 		];
+		yield 'a resolution, which is an answer and not a schema' => [
+			'{"$schema": "' . ResolutionVersion::V1->value . '", "name": "test", "timeZone": "UTC", "fields": [], "rules": []}',
+		];
 		yield 'a key the format does not have' => [
 			'{"$schema": "' . Version::V1->value . '", "name": "test", "timeZone": "UTC", "fields": [], "rules": [], "extra": 1}',
 		];

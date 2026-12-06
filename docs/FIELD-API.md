@@ -458,6 +458,11 @@ single field cannot serve both.
 **Nothing is written back to the field.** Resolving the same field concurrently with different
 values cannot interfere, which is what makes one schema safe across many requests.
 
+**Resolved without validating, every constraint is listed as pending,** each carrying the bound it
+will apply. A form is drawn before anything is submitted, and the limits — `minlength`, a hint
+beside the input — are what drawing needs. Every lifecycle's `resolve()` attaches these through the
+`Definition` trait's `unjudged()`, so a field author has nothing to do.
+
 ---
 
 ## A field that is not one value
@@ -483,6 +488,11 @@ subclass adds readings, never verdicts, which still come from constraints.
 - **Writing a schema down.** `json_encode($schema)` and `Json\Reader`, covered in
   [API.md](API.md#writing-a-schema-down). A field reaches it through `jsonSerialize()`, which the
   `Field\Definition` trait supplies.
+- **Writing a result down.** `json_encode($result)`, covered in
+  [API.md](API.md#a-result-written-down). A field takes part through `redact()` — what of a
+  submission may be repeated outside the request. The trait's answer is "all of it"; a field
+  holding a secret overrides it, as `Password` and `CreditCard` do, and withholds anything it cannot
+  tell apart from one.
 - **Validation groups / partial validation.** Discussed as `ValidationScope` in an earlier draft of
   this document and never built. It is a roadmap item, not part of the contract — see
   [ROADMAP.md](ROADMAP.md).

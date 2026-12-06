@@ -13,11 +13,14 @@ namespace Meraki\Schema;
  * It is also what makes the defaults/prefill split visible. An authored default is a constant in
  * the schema and serialises with it; a prefill is one user's data, arrives with the request, and
  * must never touch the definition — see {@see Definition::validate()}.
+ *
+ * Backed by the word a resolution document writes, so a UI marks a prefilled field the same way
+ * whichever language drew it.
  */
-enum ValueSource
+enum ValueSource: string
 {
 	/** The request carried it. Beats everything else, because the user just said so. */
-	case Submitted;
+	case Submitted = 'submitted';
 
 	/**
 	 * Looked up for this one user and passed in with the request — their saved address, their
@@ -25,11 +28,11 @@ enum ValueSource
 	 *
 	 * Beats the authored default and loses to what was submitted. Never reaches the definition.
 	 */
-	case Prefilled;
+	case Prefilled = 'prefilled';
 
 	/** The constant the schema's author wrote, standing in because nothing else did. */
-	case Default;
+	case Default = 'default';
 
 	/** Nothing was submitted, nothing was prefilled, and the field has no default. */
-	case None;
+	case None = 'none';
 }

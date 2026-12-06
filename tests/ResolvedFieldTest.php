@@ -44,6 +44,28 @@ final class ResolvedFieldTest extends TestCase
 		$this->assertSame(ValidationStatus::Pending, $this->resolved('ab', 'ab')->status);
 	}
 
+	/**
+	 * Drawing a form needs the limits before anything is checked: `minlength` on the input, a
+	 * hint beside it. So a field resolved without validating still lists every constraint it will
+	 * apply, each pending and carrying its limit — the baseline included, which nothing else
+	 * outside the field would know.
+	 */
+	#[Test]
+	public function a_resolved_field_lists_every_constraint_it_will_apply_as_pending(): void
+	{
+		$resolved = (new Field\Password(new FieldName('secret')))->resolve(null);
+
+		$this->assertSame(ValidationStatus::Pending, $resolved->status);
+		$this->assertInstanceOf(ResolvedField::class, $resolved);
+		$this->assertSame(ValidationStatus::Pending, $resolved->shape->status);
+		$this->assertSame(
+			['minLength', 'maxLength', 'minStrength', 'minUppercaseChars', 'minLowercaseChars', 'minDigits', 'minSymbols'],
+			$resolved->constraintNames,
+		);
+		$this->assertTrue($resolved->constraints->allPending());
+		$this->assertSame(Field\Password::SHORTEST, $resolved->forConstraint('minLength')?->bound);
+	}
+
 	#[Test]
 	public function it_reports_its_own_constraint_outcomes(): void
 	{

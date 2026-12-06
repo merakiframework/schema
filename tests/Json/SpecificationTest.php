@@ -5,6 +5,8 @@ namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Definition;
 use Meraki\Schema\Field;
+use Meraki\Schema\Message\Mf2\Mf2Provider;
+use Meraki\Schema\SchemaValidationResult;
 use Brick\DateTime\TimeZoneRegion;
 use Composer\InstalledVersions;
 use Opis\JsonSchema\Errors\ErrorFormatter;
@@ -81,6 +83,92 @@ final class SpecificationTest extends TestCase
 		$errors = $result->error() === null ? [] : (new ErrorFormatter())->format($result->error());
 
 		$this->assertTrue($result->isValid(), (string) json_encode($errors, JSON_PRETTY_PRINT));
+	}
+
+	/**
+	 * @return stdClass the resolution format's definition, decoded
+	 */
+	private static function resolutionDefinition(): stdClass
+	{
+		$file = InstalledVersions::getInstallPath('meraki/schema-spec') . '/resolution-v1.json';
+		$definition = json_decode((string) file_get_contents($file));
+
+		self::assertInstanceOf(stdClass::class, $definition, "{$file} is not a JSON object.");
+
+		return $definition;
+	}
+
+	#[Test]
+	public function the_resolution_definition_is_the_edition_this_library_writes(): void
+	{
+		$this->assertSame(ResolutionVersion::CURRENT->value, self::resolutionDefinition()->{'$id'});
+	}
+
+	/**
+	 * A resolution of every field type, drawn blank and judged against nothing at all, plus the
+	 * shapes only some requests reach: failures worded in a language, messages grouped by part,
+	 * a rule's change, and a collection's rows.
+	 *
+	 * @return iterable<string, array{SchemaValidationResult}>
+	 */
+	public static function writtenResolutions(): iterable
+	{
+		$pack = Mf2Provider::fromDirectory(__DIR__ . '/../fixtures/lang/basic');
+
+		foreach (RoundTripTest::configuredFields() as $type => [$field]) {
+			$schema = (new Definition('UTC', 'written'))->add($field);
+
+			yield "a blank {$type} field" => [$schema->resolve()];
+			yield "a {$type} field given nothing" => [$schema->validate(locale: 'en', messages: $pack)];
+		}
+
+		$address = new Definition('UTC', 'signup');
+		$address->add($address->createAddressField('billing', ['AU']));
+
+		yield 'an address with a bad postcode' => [$address->validate(
+			(object) ['billing' => (object) [
+				'street' => ['12 Denham Street'],
+				'locality' => 'Rockhampton',
+				'postal_code' => '99',
+				'country' => 'AU',
+			]],
+			locale: 'en',
+			messages: $pack,
+		)];
+
+		$household = new Definition('UTC', 'household');
+		$household->add($household->createCollectionField(
+			'members',
+			$household->createTextField('name')->minLengthOf(2),
+			$household->createPasswordField('pin'),
+		));
+
+		yield 'a collection with rows' => [$household->validate(
+			(object) ['members' => ['first' => (object) ['name' => 'A', 'pin' => 'short']]],
+			locale: 'en',
+			messages: $pack,
+		)];
+
+		foreach (RoundTripTest::rules() as $name => [$addRule, $matching]) {
+			$schema = RoundTripTest::ruleSchema();
+			$addRule($schema);
+
+			yield "a request matching a rule: {$name}" => [$schema->resolve($matching)];
+		}
+	}
+
+	#[Test]
+	#[DataProvider('writtenResolutions')]
+	public function every_resolution_this_library_writes_is_one_the_format_describes(SchemaValidationResult $result): void
+	{
+		$validator = new Validator();
+		$validator->resolver()?->registerRaw(self::definition(), Version::CURRENT->value);
+		$validator->resolver()?->registerRaw(self::resolutionDefinition(), ResolutionVersion::CURRENT->value);
+
+		$outcome = $validator->validate(json_decode((string) json_encode($result)), ResolutionVersion::CURRENT->value);
+		$errors = $outcome->error() === null ? [] : (new ErrorFormatter())->format($outcome->error());
+
+		$this->assertTrue($outcome->isValid(), (string) json_encode($errors, JSON_PRETTY_PRINT));
 	}
 
 	/**

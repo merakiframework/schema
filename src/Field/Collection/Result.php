@@ -144,6 +144,21 @@ final class Result extends ResolvedField
 	}
 
 	/**
+	 * The entry any field writes, and every row's under `items` — each row's fields written as any
+	 * field is, so a secret inside a row is withheld there as well as from the collection's own
+	 * copy of what was given.
+	 *
+	 * Listed rather than keyed, in the order the rows arrived, because the order is part of what
+	 * was submitted and a JSON object's key order is not something every reader keeps.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function jsonSerialize(): array
+	{
+		return [...parent::jsonSerialize(), 'items' => array_values($this->items)];
+	}
+
+	/**
 	 * The field, typed as what it always is.
 	 *
 	 * `$field` is inherited and declared `Field`, and PHP will not let a subclass narrow a

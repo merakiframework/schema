@@ -260,7 +260,8 @@ Name them for what the author is saying, not for the property being set: `minLen
 
 A schema written down is a JSON document, defined by JSON Schema in
 [merakiframework/schema-spec](https://github.com/merakiframework/schema-spec), and the core writes
-and reads it: `json_encode($schema)` and `Json\Reader`. It used to be a port's job, in
+and reads it: `json_encode($schema)` and `Json\Reader`. What one request came to is a second
+document, the resolution, which the core writes and nothing reads back: `json_encode($result)`. It used to be a port's job, in
 `meraki/schema-json`, and that is what let it drift — the port stopped working for a whole major
 version while nothing in the core went red. A format other languages read is a contract, and a
 contract belongs to the thing that makes the promise.
@@ -281,6 +282,15 @@ Two consequences worth stating, because both have caught us out:
 - **A document holds the definition and nothing per-request.** Prefills, submitted values and the
   clock never touch a definition, so none of them can reach a document — which is how "a
   serialised schema can never contain user data" is true by construction rather than by care.
+- **A resolution holds one request, and never its secrets.** It is the per-request document, so it
+  does carry what was given — which is exactly why a field holding a secret decides what of it may
+  be written, through `Field::redact()`, and anything it cannot tell apart from a secret is
+  withheld whole. A document gets logged and cached; a password written into one has left the
+  request.
+- **Two documents, each with one job.** A definition is what an author wrote and is stored for
+  years; a resolution is what one request came to and is read by a UI within seconds. They are
+  versioned apart, and a resolution names its definition by fingerprint rather than repeating it —
+  so a definition never grows a field of user data, and a UI never needs the definition at all.
 
 ---
 

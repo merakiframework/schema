@@ -25,11 +25,11 @@ final readonly class Constraint
 	/**
 	 * @param string $name what is checked, and the name a failure is reported under
 	 * @param Closure(mixed): (bool|null) $check true passes, false fails, null skips
-	 * @param string|int|float|bool|list<string>|null $bound the limit that applies, ready for
+	 * @param string|int|float|bool|list<string|int>|null $bound the limit that applies, ready for
 	 *        a message; null when there is nothing to interpolate, as for a PO-box check
 	 * @param string|null $part the part of a structured value this concerns, e.g. `postalCode`;
 	 *        null when it concerns the whole value
-	 * @param Closure(mixed): (string|int|float|bool|list<string>|null)|null $boundFor the bound
+	 * @param Closure(mixed): (string|int|float|bool|list<string|int>|null)|null $boundFor the bound
 	 *        that applies to a *particular* value, for a limit that only exists once you know what
 	 *        was submitted
 	 */
@@ -89,5 +89,17 @@ final readonly class Constraint
 	public function skipped(): ConstraintValidationResult
 	{
 		return ConstraintValidationResult::skip($this->name, $this->part, $this->bound);
+	}
+
+	/**
+	 * Reported before anything is judged, for a form drawn ahead of a submission.
+	 *
+	 * Carries the declared bound for the reason {@see self::skipped()} does, and is worth
+	 * reporting at all because of it: the bound is the limit a form shows beside the input —
+	 * `minlength`, "up to 500 characters" — before there is anything to check.
+	 */
+	public function pending(): ConstraintValidationResult
+	{
+		return ConstraintValidationResult::pending($this->name, $this->part, $this->bound);
 	}
 }

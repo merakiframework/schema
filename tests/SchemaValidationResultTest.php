@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Meraki\Schema;
 
+use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Field\ConstraintValidationResult;
 use Brick\DateTime\Instant;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -18,8 +19,9 @@ use PHPUnit\Framework\Attributes\Test;
  * indistinguishable from no test at all, and looks like coverage.
  *
  * {@see SchemaValidationResult} is the aggregate chosen to host it because it adds the least of
- * its own: one instant, and `forField()`. {@see ResolvedField} would drag a field, a value, a
- * source and a uniqueness check into every inherited assertion.
+ * its own: the definition it names, an instant, a locale, and `forField()` — none of which the
+ * inherited assertions touch. {@see ResolvedField} would drag a field, a value, a source and a
+ * uniqueness check into every one of them.
  */
 #[Group('validation')]
 #[CoversClass(SchemaValidationResult::class)]
@@ -30,7 +32,7 @@ final class SchemaValidationResultTest extends AggregatedValidationResultTestCas
 
 	public function createSubject(ValidationResult ...$results): SchemaValidationResult
 	{
-		return new SchemaValidationResult(Instant::of(self::AT), ...$results);
+		return new SchemaValidationResult(new Definition('UTC', 'aggregate'), Instant::of(self::AT), null, ...$results);
 	}
 
 	/**
@@ -64,5 +66,18 @@ final class SchemaValidationResultTest extends AggregatedValidationResultTestCas
 	public function it_carries_the_instant_the_request_was_judged_at(): void
 	{
 		$this->assertTrue(Instant::of(self::AT)->isEqualTo($this->createSubject()->evaluatedAt));
+	}
+
+	/**
+	 * Only a field's result has a written form. These tests fill the aggregate with bare verdicts,
+	 * which say nothing about any field — a document of them would be a resolution of nothing, so
+	 * it is refused rather than half written.
+	 */
+	#[Test]
+	public function a_result_holding_bare_verdicts_has_no_written_form(): void
+	{
+		$this->expectException(Unwritable::class);
+
+		json_encode($this->createSubject($this->createPassedResult()), JSON_THROW_ON_ERROR);
 	}
 }

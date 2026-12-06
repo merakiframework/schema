@@ -23,4 +23,10 @@ final class FlatSet extends Set
 	{
 		$this->all = array_values($messages);
 	}
+
+	/** @return list<string> */
+	public function jsonSerialize(): array
+	{
+		return $this->all;
+	}
 }

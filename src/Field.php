@@ -159,6 +159,21 @@ interface Field extends \JsonSerializable
 	public Constraint\Set $constraints { get; }
 
 	/**
+	 * What of a submission may be repeated anywhere outside the request that carried it — written
+	 * into a resolution document, a log, a cache.
+	 *
+	 * The field decides because only the field knows which of its inputs is a secret. Everything,
+	 * by default. A password repeats nothing; a card keeps its expiry and name and drops its number
+	 * and security code; a collection asks each template field about its own cell. What cannot be
+	 * told apart — a card that arrived as a bare string, which may well be the number — is
+	 * withheld whole.
+	 *
+	 * Never changes what was given: the result keeps the submission exactly, for the code that has
+	 * to act on it. This answers only what may travel further.
+	 */
+	public function redact(mixed $given): mixed;
+
+	/**
 	 * The field as it is written in a document: its type, its name, what it was built from and
 	 * what was configured — never its baselines. See {@see Json\FieldDocument}.
 	 *

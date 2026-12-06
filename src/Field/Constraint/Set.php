@@ -57,6 +57,20 @@ final class Set implements IteratorAggregate, Countable
 	}
 
 	/**
+	 * Every constraint reported as pending, with the limit it will apply, for a field resolved to
+	 * draw a form rather than validated.
+	 *
+	 * @return list<ConstraintValidationResult>
+	 */
+	public function allPending(): array
+	{
+		return array_map(
+			static fn(Constraint $c): ConstraintValidationResult => $c->pending(),
+			$this->constraints,
+		);
+	}
+
+	/**
 	 * @return list<ConstraintValidationResult>
 	 */
 	public function against(mixed $value): array

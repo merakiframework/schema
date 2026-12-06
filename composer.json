@@ -39,7 +39,7 @@
         "phpstan/phpstan": "^2.2",
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "meraki/schema-spec": "^1.0",
+        "meraki/schema-spec": "dev-main",
         "opis/json-schema": "^2.6"
     },
     "suggest": {

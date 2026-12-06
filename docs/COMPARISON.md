@@ -16,6 +16,10 @@ Two consequences follow, and they are the axes on which every comparison below t
 - **The schema is data.** It is written as a JSON document, so one definition can
   drive an HTML form, a JSON API, and a native client without any of them re-declaring
   the rules.
+- **So is what a request came to.** A resolution document carries each field as the rules left
+  it, every verdict with its limit, and the messages already worded, so a UI in any language draws
+  a form from it without validating anything — no rules, baselines or language packs on the
+  client. The JavaScript form generators above need the validator in the browser; this does not.
 - **Messages are data too.** Turning `minLength` into "use at least 3 characters" comes from
   an installable language pack of MessageFormat 2 files with no code in them, so the wording
   travels with the definition rather than with PHP. See [MESSAGES.md](MESSAGES.md).
@@ -185,9 +189,10 @@ applied one level up.
 
 Three things follow, and two of them are costs:
 
-- **Nothing about messages is serialised, and nothing needs to be.** Message keys are constraint
-  names, which the document already carries, so a reader holding any pack for any language can
-  render a schema it has never seen.
+- **Nothing about messages is in a definition, and nothing needs to be.** Message keys are
+  constraint names, which the document already carries, so a reader holding any pack for any
+  language can render a schema it has never seen. A UI does not even need the pack: a resolution
+  document carries the messages already worded.
 - **Only English exists today.** Symfony ships dozens of languages; this ships one, and the rest
   are somebody's afternoon with a text editor rather than a pull request against a validator.
 - **MessageFormat 2 has no PHP implementation yet**, so the packs are written against a subset —
@@ -197,6 +202,7 @@ Three things follow, and two of them are costs:
 And the design constraint that pays for all of it: **wording can never change a verdict.** The
 locale is passed to `validate()`, applied after the judging, and a language nobody has leaves
 every failure exactly as it was.
+
 ## The honest argument against
 
 **Maturity, not design.** Every library in the table above has years of production use behind
@@ -205,14 +211,18 @@ This one has continuous integration, static analysis, a generated changelog and 
 the thousands — and none of that is the same thing as having been wrong in public often enough
 to have learned.
 
-Three specific costs, none of which are bugs:
+Four specific costs, none of which are bugs:
 
+- **Nothing draws a 2.0 form yet.** The resolution document is the whole contract a renderer
+  needs, but `meraki/schema-html` has not been moved onto it and there is no JavaScript renderer.
+  Until one exists, every competitor above that renders a form is ahead of this one on the part a
+  user sees.
 - **One language ships.** English, as `meraki/schema-language-english`. Anything else is a file
   you write, and the tooling to check it is a linter rather than a community.
 - **You cannot add a constraint to a built-in field**, only a whole new field type.
-- **The comparison matchers are not built yet** — rules can ask `equals` and `notEquals`, not
-  `isAtLeast`. The interface they will be written against exists; the verbs do not.
+- **No constraint spans two fields.** "Confirm your password" and "the end is after the start" are
+  constraints on a pair, and today your own code checks them once validation has passed.
 
-For a team choosing a validator today, that — not any missing feature — is the reason to choose
-something else. See [LIMITATIONS.md](LIMITATIONS.md) for what is actually broken, and
+For a team choosing a validator today, maturity is the lasting reason to choose something else,
+and until a renderer exists, so is the form itself. Neither is a flaw in the design. See [LIMITATIONS.md](LIMITATIONS.md) for what is actually broken, and
 [ROADMAP.md](ROADMAP.md) for what is planned.

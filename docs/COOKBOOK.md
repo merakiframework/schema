@@ -381,6 +381,26 @@ $result->forField('username')->status->name;   // 'Pending'
 `resolve()` reads values without checking them, which is what a form being drawn for the first
 time actually is. `resolve($data)` does the same with values in it.
 
+Every constraint is still listed, pending, with the limit it will apply — which is where an input's
+`minlength` comes from before anyone has typed:
+
+```php
+$result->forField('username')->forConstraint('minLength')->bound;   // 3
+```
+
+## Drawing the form somewhere else
+
+```php
+// the blank form, and the answers judged — same shape, so one renderer draws both
+echo json_encode($schema->resolve());
+echo json_encode($schema->validate($data, locale: 'en-AU', messages: $provider));
+```
+
+A UI in JavaScript, Swift or anything else draws from that document alone: each field as the rules
+left it, what was typed (never a password or a card number), every limit, and the messages already
+worded. It sends answers back and draws what it is given; nothing on that side validates. See
+[API.md](API.md#a-result-written-down).
+
 ## Was this required by a rule, or by me?
 
 ```php
