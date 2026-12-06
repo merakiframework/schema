@@ -10,6 +10,73 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A result writes itself down as a resolution document
+
+`6c334cce` · 2026-12-06
+
+json_encode() on the result of validate() or resolve() gives a resolution
+document: everything a UI needs to draw a form or show the outcome of a
+request, without running the library. It is a separate, self-contained
+format with its own definition, resolution-v1.json in meraki/schema-spec,
+beside v1.json; Json\ResolutionVersion names it, and the reader refuses one
+handed to it as a schema.
+
+The document names its definition by fingerprint, time zone and name; the
+locale messages were worded in (null when nothing was); when it was judged;
+and for each field the effective field in the v1 format, what was given,
+where the value came from, the shape verdict, every constraint with its
+part and bound, the rendered messages, and whether a rule changed the
+field. A collection adds its rows, each with its own field entries.
+
+Three changes in the domain to make that true:
+
+- resolve() now lists every constraint a field will apply, as pending, so
+  a blank form carries its limits -- the baselines included, such as a
+  password's minimum length of 8, which no author wrote down.
+- Field::redact() decides what of a given value may be written down. A
+  password is never echoed; a card keeps its expiry and name and drops
+  its number and security code; a collection redacts cell by cell. The
+  default writes the value as given.
+- SchemaValidationResult takes the definition it judged against, the
+  instant, and the locale, ahead of its results. It keeps a private copy
+  of the definition, so the fingerprint is the one judged against even if
+  fields are added afterwards.
+
+ValueSource is now string-backed. A bound may be a list of integers, which
+the docblocks now say: a UUID's allowed versions are one, and checking
+written documents against the definition caught it.
+
+Every resolution the sweep writes -- each field type blank and judged, an
+address with a bad postcode, a collection with rows, a request matching
+each rule -- is checked against resolution-v1.json, which needs
+meraki/schema-spec 1.1.
+
+### A definition has a fingerprint
+
+`400ffebb` · 2026-12-06
+
+Definition::fingerprint() is "sha256:" and the SHA-256 of the definition's
+document in RFC 8785 canonical form (JSON Canonicalization Scheme): keys
+sorted by UTF-16 code units, no whitespace, numbers as ECMAScript prints
+them, and an integer past 2^53 as the double a JavaScript reader would
+hold. Canonical because the point is that another language can work it
+out too: a UI that stored a definition can check a later answer was given
+against the one it holds, without trusting how this library happened to
+order keys or print a float.
+
+Json\Canonical is internal. It finds a float's shortest round-tripping
+digits itself rather than leaning on serialize_precision, which an
+application is free to change. FingerprintTest pins the algorithm with a
+hand-written canonical document and runs the RFC's own number and
+key-ordering vectors.
+
+Computed when asked, never cached, because a definition can still gain
+fields and rules.
+
+### Update history
+
+`639dd546` · 2026-12-05
+
 ### The format's definition and a validator are dev dependencies
 
 `279ee15b` · 2026-12-05
