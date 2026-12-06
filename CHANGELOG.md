@@ -10,6 +10,23 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### The format's definition follows schema-spec's main until 1.1 is tagged
+
+`a12589ba` · 2026-12-06
+
+SpecificationTest now checks every resolution against
+resolution-v1.json, which is on schema-spec's main but in no tagged
+release yet: 1.0.0 has only v1.json. So require-dev takes dev-main, and
+the lock pins it to 8eaceb7, the commit that added the resolution format,
+so CI checks against exactly that and nothing newer arrives unasked.
+
+Back to a version constraint (^1.1) once schema-spec is tagged. Nothing
+else in the lock changes.
+
+### Update history
+
+`da4a6a9e` · 2026-12-06
+
 ### A result writes itself down as a resolution document
 
 `6c334cce` · 2026-12-06
