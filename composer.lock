@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d086fd5ea3f48b01bfe10b37cdbdb541",
+    "content-hash": "fd737ec8e3478a11b78c3908a76bbf67",
     "packages": [
         {
             "name": "bjeavons/zxcvbn-php",
@@ -1338,24 +1338,25 @@
         },
         {
             "name": "meraki/schema-spec",
-            "version": "v1.0.0",
+            "version": "dev-main",
             "source": {
                 "type": "git",
                 "url": "https://github.com/merakiframework/schema-spec.git",
-                "reference": "e7aa81f5819b7ada0c82309287b2a2e9cdbba76c"
+                "reference": "8eaceb7fed22250ca27d894740b06dcbae83eb27"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/e7aa81f5819b7ada0c82309287b2a2e9cdbba76c",
-                "reference": "e7aa81f5819b7ada0c82309287b2a2e9cdbba76c",
+                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/8eaceb7fed22250ca27d894740b06dcbae83eb27",
+                "reference": "8eaceb7fed22250ca27d894740b06dcbae83eb27",
                 "shasum": ""
             },
+            "default-branch": true,
             "type": "library",
             "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
-            "description": "The JSON document format of meraki/schema, defined as JSON Schema and shared by every implementation.",
+            "description": "The JSON document formats of meraki/schema — definitions and resolutions — defined as JSON Schema and shared by every implementation.",
             "homepage": "https://github.com/merakiframework/schema-spec",
             "keywords": [
                 "Forms",
@@ -1367,7 +1368,7 @@
                 "issues": "https://github.com/merakiframework/schema-spec/issues",
                 "source": "https://github.com/merakiframework/schema-spec"
             },
-            "time": "2026-12-05T05:43:23+00:00"
+            "time": "2026-12-06T04:18:37+00:00"
         },
         {
             "name": "myclabs/deep-copy",
@@ -5399,7 +5400,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "meraki/schema-spec": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
