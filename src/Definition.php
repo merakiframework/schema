@@ -468,4 +468,24 @@ final class Definition implements \JsonSerializable
 			'rules' => $this->rules->jsonSerialize(),
 		];
 	}
+
+	/**
+	 * Which definition this is, as a hash of its document: `sha256:` and 64 hex digits.
+	 *
+	 * Taken over the document in RFC 8785 canonical form, so any language can work it out from the
+	 * same document — sorted keys, no whitespace, numbers as JavaScript prints them. Two
+	 * definitions that write the same document share one; a field added, a bound moved or the
+	 * zone changed gives another.
+	 *
+	 * A resolution document names its definition by this, so a UI that stored the definition can
+	 * tell whether an answer was given against the one it holds. Computed when asked, never
+	 * cached: a definition can still gain fields and rules, and a stale fingerprint would say two
+	 * different definitions were one.
+	 *
+	 * @throws Unwritable if something the schema holds has no form in a document
+	 */
+	public function fingerprint(): string
+	{
+		return 'sha256:' . hash('sha256', Json\Canonical::of($this));
+	}
 }
