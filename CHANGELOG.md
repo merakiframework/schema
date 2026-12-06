@@ -10,6 +10,39 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A password's entry says which strength tier its secret reached
+
+`98895c72` · 2026-12-06
+
+A strength meter needs to know how strong a secret was, without the
+secret. Password\Result::$strength is the most demanding Strength tier the
+submitted secret reaches, or null when it reaches none or nothing was
+measured; a password's entry in the resolution document writes it by name
+under `strength`, null included, so "no tier" reads differently from "not
+a password".
+
+The tier and not the bits. $entropy stays on the PHP side: it is on
+zxcvbn's scale, which another implementation of the format could not
+reproduce and a UI could not label without the thresholds. A tier is the
+vocabulary the definition already uses for minStrength.
+
+Strength::reachedBy() is the reverse of asBits(), on the same thresholds,
+so a secret passes a minStrength floor exactly when the tier it reached
+meets that floor -- a meter never contradicts the verdict beside it. A
+test holds the two to each other across every floor.
+
+Measured whatever the verdict and whether or not a floor was asked for,
+so writing a password's entry with a secret loads zxcvbn's dictionaries
+once per process if nothing else has.
+
+resolution-v1.json requires `strength` on a password's entry and refuses
+it on any other, as of meraki/schema-spec 2a10b80; the lock now pins that
+commit.
+
+### Update history
+
+`a29ac1b6` · 2026-12-06
+
 ### The format's definition follows schema-spec's main until 1.1 is tagged
 
 `a12589ba` · 2026-12-06

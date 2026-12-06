@@ -477,7 +477,7 @@ naming row `0` would mean a different row on a different request.
 
 Both kinds of richer result subclass `ResolvedField`, which itself implements `FieldResult`:
 `Collection\Result` adds a result per item, and `Field\Password\Result` adds the measured entropy
-of the secret. `FieldResult` is the interface `SchemaValidationResult::forField()` looks a field up
+of the secret and the `Strength` tier it reaches. `FieldResult` is the interface `SchemaValidationResult::forField()` looks a field up
 by, so it never has to know which shape it got. The seam is deliberately narrow either way: a
 subclass adds readings, never verdicts, which still come from constraints.
 

@@ -69,6 +69,27 @@ enum Strength: string
 	}
 
 	/**
+	 * The most demanding tier this many bits of guess-resistance reach, or `null` below the
+	 * weakest.
+	 *
+	 * The reverse of {@see self::asBits()}, on the same thresholds, so a secret passes a
+	 * `minStrength` floor exactly when the tier it reaches {@see self::meets()} that floor. That is
+	 * what lets a strength meter and the verdict beside it agree.
+	 */
+	public static function reachedBy(int $bits): ?self
+	{
+		$reached = null;
+
+		foreach (self::cases() as $tier) {
+			if ($bits >= $tier->asBits() && ($reached === null || $tier->meets($reached))) {
+				$reached = $tier;
+			}
+		}
+
+		return $reached;
+	}
+
+	/**
 	 * Whether this tier is at least as demanding as the other.
 	 */
 	public function meets(self $floor): bool

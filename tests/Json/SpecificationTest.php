@@ -5,6 +5,7 @@ namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Definition;
 use Meraki\Schema\Field;
+use Meraki\Schema\Field\Password\Strength;
 use Meraki\Schema\Message\Mf2\Mf2Provider;
 use Meraki\Schema\SchemaValidationResult;
 use Brick\DateTime\TimeZoneRegion;
@@ -149,6 +150,12 @@ final class SpecificationTest extends TestCase
 			messages: $pack,
 		)];
 
+		$login = new Definition('UTC', 'login');
+		$login->add($login->createPasswordField('secret'));
+
+		yield 'a password reaching a tier' => [$login->validate((object) ['secret' => 'correct horse battery staple'])];
+		yield 'a password below every tier' => [$login->validate((object) ['secret' => 'password'])];
+
 		foreach (RoundTripTest::rules() as $name => [$addRule, $matching]) {
 			$schema = RoundTripTest::ruleSchema();
 			$addRule($schema);
@@ -169,6 +176,19 @@ final class SpecificationTest extends TestCase
 		$errors = $outcome->error() === null ? [] : (new ErrorFormatter())->format($outcome->error());
 
 		$this->assertTrue($outcome->isValid(), (string) json_encode($errors, JSON_PRETTY_PRINT));
+	}
+
+	/**
+	 * A password's entry reports the tier its secret reached, so the tiers the format allows are
+	 * the tiers an author can ask for — in the same order, weakest first — and null for none.
+	 */
+	#[Test]
+	public function the_resolution_format_allows_exactly_the_strength_tiers_there_are(): void
+	{
+		$this->assertSame(
+			[...array_map(static fn(Strength $tier): string => $tier->value, Strength::cases()), null],
+			self::resolutionDefinition()->{'$defs'}->strength->enum ?? null,
+		);
 	}
 
 	/**

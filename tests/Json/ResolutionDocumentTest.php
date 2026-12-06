@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Definition;
+use Meraki\Schema\Field\Password;
 use Meraki\Schema\Field\Slot\FixedSource;
 use Meraki\Schema\Field\Slot\Type;
 use Meraki\Schema\Message\Mf2\Mf2Provider;
@@ -31,6 +32,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SchemaValidationResult::class)]
 #[CoversClass(Encode::class)]
 #[CoversClass(ResolutionVersion::class)]
+#[CoversClass(Password\Result::class)]
 final class ResolutionDocumentTest extends TestCase
 {
 	private const string PACK = __DIR__ . '/../fixtures/lang/basic';
@@ -138,7 +140,8 @@ final class ResolutionDocumentTest extends TestCase
 							{"name": "minSymbols", "status": "skipped"}
 						],
 						"messages": ["Choose a passphrase of at least 8 characters."],
-						"alteredByRule": false
+						"alteredByRule": false,
+						"strength": null
 					}
 				]
 			}
@@ -178,6 +181,7 @@ final class ResolutionDocumentTest extends TestCase
 				],
 				'messages' => [],
 				'alteredByRule' => false,
+				'strength' => null,
 			],
 			$written['fields'][3],
 		);
@@ -245,6 +249,75 @@ final class ResolutionDocumentTest extends TestCase
 	}
 
 	/**
+	 * A strength meter needs to know how strong the secret was, not the secret. A password's entry
+	 * says which tier it reached — the tiers an author asks for with `minStrength` — and not the
+	 * bits behind it: those are on one estimator's scale, so another implementation of this format
+	 * could not reproduce them, and a UI would need the thresholds to label them.
+	 */
+	#[Test]
+	public function a_password_entry_says_which_tier_the_secret_reached_and_nothing_more(): void
+	{
+		$schema = new Definition('UTC', 'signup');
+		$schema->add($schema->createPasswordField('secret'));
+
+		$entry = self::written($schema->validate((object) ['secret' => 'correct horse battery staple']))['fields'][0];
+
+		$this->assertSame('paranoid', $entry['strength']);
+		$this->assertNull($entry['given']);
+		$this->assertArrayNotHasKey('entropy', $entry);
+	}
+
+	/**
+	 * Null is "no tier to report": nothing was measured, or the secret fell below the weakest
+	 * tier. The shape tells the two apart — a blank form is pending, a guessable secret passed it.
+	 */
+	#[Test]
+	public function a_password_with_no_tier_to_report_has_a_strength_of_null(): void
+	{
+		$schema = new Definition('UTC', 'signup');
+		$schema->add($schema->createPasswordField('secret'));
+
+		$blank = self::written($schema->resolve())['fields'][0];
+		$guessable = self::written($schema->validate((object) ['secret' => 'password']))['fields'][0];
+
+		// Present and null, not left out: a missing key reads as null too, and says nothing.
+		$this->assertArrayHasKey('strength', $blank);
+		$this->assertNull($blank['strength']);
+		$this->assertSame('pending', $blank['shape']);
+		$this->assertArrayHasKey('strength', $guessable);
+		$this->assertNull($guessable['strength']);
+		$this->assertSame('passed', $guessable['shape']);
+	}
+
+	/**
+	 * Measured whether or not the field asks for a floor, and whatever the verdict: a secret that
+	 * failed a different constraint still moves the meter.
+	 */
+	#[Test]
+	public function the_strength_is_written_whatever_the_verdict(): void
+	{
+		$schema = new Definition('UTC', 'signup');
+		$schema->add($schema->createPasswordField('secret')->maxLengthOf(12));
+
+		$entry = self::written($schema->validate((object) ['secret' => 'correct horse battery staple']))['fields'][0];
+
+		$this->assertSame('failed', $entry['status']);
+		$this->assertSame('paranoid', $entry['strength']);
+	}
+
+	#[Test]
+	public function only_a_password_entry_has_a_strength(): void
+	{
+		foreach (self::written(self::booking()->resolve())['fields'] as $entry) {
+			$this->assertSame(
+				$entry['field']['type'] === 'password',
+				array_key_exists('strength', $entry),
+				$entry['field']['name'],
+			);
+		}
+	}
+
+	/**
 	 * A collection carries a result per row, and each row's fields are written the way any field
 	 * is — so a password inside a row is withheld there, and from the collection's own copy of
 	 * what was given.
@@ -271,6 +344,8 @@ final class ResolutionDocumentTest extends TestCase
 		$this->assertSame(['name', 'pin'], array_column(array_column($members['items'][0]['fields'], 'field'), 'name'));
 		$this->assertSame('Ann', $members['items'][0]['fields'][0]['given']);
 		$this->assertNull($members['items'][0]['fields'][1]['given']);
+		$this->assertArrayHasKey('strength', $members['items'][0]['fields'][1]);
+		$this->assertArrayNotHasKey('strength', $members);
 	}
 
 	/**
