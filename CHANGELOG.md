@@ -10,6 +10,33 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### An ignored field is judged on nothing, and its entry says it was ignored
+
+`e22c810c` · 2026-12-07
+
+A rule that ignored a field discarded what was sent and then judged the
+field as empty, so an ignored field that was still required failed as
+missing -- a failure nobody could fix, because anything typed into it
+was thrown away. Every rule had to pair thenIgnore() with makeOptional()
+to avoid it.
+
+Ignoring now takes the field out of the request altogether: its shape
+and every constraint are skipped, required or not, so it never fails.
+The same holds for a field a row rule ignored in one row, and for a
+whole collection. thenIgnore() alone is enough; the paired form still
+works.
+
+Every entry in the resolution document says `ignored`, true or false,
+and ResolvedField::wasIgnored() says the same in PHP. A form leaves out
+what the rules ignored without running them -- which is how
+schema-html hides a field by rule, as 1.x did.
+
+composer.lock follows merakiframework/schema-spec#1, which adds the key.
+
+### Update history
+
+`3899befe` · 2026-12-07
+
 ### A port can say an upload never arrived, and the field fails as oversized or interrupted
 
 `791a4336` · 2026-12-07
