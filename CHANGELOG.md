@@ -10,6 +10,21 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Say what required, optional and ignored each mean
+
+`3ccfa707` · 2026-12-07
+
+Required and optional are about what must be given; ignored is about whether
+anything is wanted at all, which is why ignoring does not care whether the
+field is required or optional. The new page sets the three side by side,
+says which to use by asking what you would do with an answer, and shows what
+the resolution and a form make of each. An empty optional field and an
+ignored one are both skipped, and only `ignored` tells them apart.
+
+Parts cannot be any of the three yet: a country's format decides which an
+address uses, and a part it does not use fails if sent. Giving parts the same
+three words, defaulting from the country's data, is now on the roadmap.
+
 ### Ignore an unchosen contact without making it optional first
 
 `07919cc9` · 2026-12-07

@@ -1342,12 +1342,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/merakiframework/schema-spec.git",
-                "reference": "2b3048b43656bddca6c3186898f872e755ce3a11"
+                "reference": "3f7160e1028c1a69955600fcf0e6f9c453fa6ca3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/2b3048b43656bddca6c3186898f872e755ce3a11",
-                "reference": "2b3048b43656bddca6c3186898f872e755ce3a11",
+                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/3f7160e1028c1a69955600fcf0e6f9c453fa6ca3",
+                "reference": "3f7160e1028c1a69955600fcf0e6f9c453fa6ca3",
                 "shasum": ""
             },
             "default-branch": true,
