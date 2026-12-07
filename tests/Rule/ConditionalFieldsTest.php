@@ -51,8 +51,10 @@ final class ConditionalFieldsTest extends TestCase
 	/**
 	 * A contact form where picking a method decides which detail is wanted.
 	 *
-	 * Each unchosen branch is made optional *and* ignored: optional alone would still fail on
-	 * a stale value the submitter left behind in a field the form stopped showing.
+	 * Each unchosen branch is ignored, and that is all it takes: an ignored field is judged on
+	 * nothing, required or not, and whatever was sent for it is discarded. Making it optional
+	 * as well would add nothing — and optional alone would still fail on a stale value the
+	 * submitter left behind in a field the form stopped showing.
 	 */
 	private function contactSchema(): Definition
 	{
@@ -65,8 +67,8 @@ final class ConditionalFieldsTest extends TestCase
 		$schema->add($method, $email, $phone);
 
 		$schema->addRules(
-			$schema->when($method)->notEquals('email')->then($email->makeOptional())->thenIgnore($email),
-			$schema->when($method)->notEquals('phone')->then($phone->makeOptional())->thenIgnore($phone),
+			$schema->when($method)->notEquals('email')->thenIgnore($email),
+			$schema->when($method)->notEquals('phone')->thenIgnore($phone),
 		);
 
 		return $schema;
@@ -78,7 +80,7 @@ final class ConditionalFieldsTest extends TestCase
 		$result = $this->contactSchema()->validate((object)[
 			'contact_method' => 'email',
 			'email_address' => 'alice@example.com',
-			// phone_number omitted — the rule must have made it optional
+			// phone_number omitted — required, but ignored, so nothing is asked of it
 		]);
 
 		$this->assertFalse($result->anyFailed());
@@ -114,7 +116,7 @@ final class ConditionalFieldsTest extends TestCase
 
 		$schema->add($method, $email);
 		$schema->addRule(
-			$schema->when($method)->notEquals('email')->then($email->makeOptional())->thenIgnore($email),
+			$schema->when($method)->notEquals('email')->thenIgnore($email),
 		);
 
 		$this->assertFalse($schema->validate((object)['contactMethod' => 'phone', 'emailAddress' => 'bad'])->anyFailed());

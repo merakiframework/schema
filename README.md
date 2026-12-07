@@ -150,7 +150,8 @@ $field->forConstraint('maxLength')->status->name;  // 'Skipped'
 ```
 
 `missing` and `unreadable` are kept apart, because "this is required" and "this is not an email
-address" are different sentences.
+address" are different sentences. So are `oversized` and `interrupted`, which a port reports by
+handing over `Field\Unreceived` for an upload that never arrived whole.
 
 ## Where error messages come from
 
@@ -327,6 +328,7 @@ $schema->validate($submitted, prefilledWith: $knownAboutThisUser);
 
 - [DESIGN.md](docs/DESIGN.md) — the decisions and what each costs
 - [API.md](docs/API.md) — every field's surface
+- [REQUIRED-OPTIONAL-IGNORED.md](docs/REQUIRED-OPTIONAL-IGNORED.md) — what each means, and which to use
 - [EXTENDING.md](docs/EXTENDING.md) — writing your own field type
 - [COMPARISON.md](docs/COMPARISON.md) — the alternatives, fairly
 - [LIMITATIONS.md](docs/LIMITATIONS.md) — what is still wrong

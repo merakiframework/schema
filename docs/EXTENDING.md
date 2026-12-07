@@ -327,7 +327,8 @@ none of that needs the message parsed.
 `File` takes a name, a claimed type and a reported size. PHP's `$_FILES` entry also carries
 `tmp_name`, `error` and `full_path`; those describe how one language's web SAPI received an
 upload, which is not a fact about the file and means nothing to a port in another language.
-Hand over the three.
+Hand over the three — or, when the transfer failed, `Field\Unreceived::oversized()` or
+`::interrupted()`, which say what happened in words any port can use.
 
 ## What you cannot do
 

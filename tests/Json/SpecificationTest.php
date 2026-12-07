@@ -6,7 +6,9 @@ namespace Meraki\Schema\Json;
 use Meraki\Schema\Definition;
 use Meraki\Schema\Field;
 use Meraki\Schema\Field\Password\Strength;
+use Meraki\Schema\Field\Unreceived;
 use Meraki\Schema\Message\Mf2\Mf2Provider;
+use Meraki\Schema\Message\Vocabulary;
 use Meraki\Schema\SchemaValidationResult;
 use Brick\DateTime\TimeZoneRegion;
 use Composer\InstalledVersions;
@@ -156,6 +158,30 @@ final class SpecificationTest extends TestCase
 		yield 'a password reaching a tier' => [$login->validate((object) ['secret' => 'correct horse battery staple'])];
 		yield 'a password below every tier' => [$login->validate((object) ['secret' => 'password'])];
 
+		$application = new Definition('UTC', 'apply');
+		$application->add(
+			$application->createFileField('cv'),
+			$application->createCollectionField('references', $application->createFileField('letter')),
+		);
+
+		yield 'uploads that never arrived' => [$application->validate(
+			(object) [
+				'cv' => Unreceived::oversized(),
+				'references' => ['first' => (object) ['letter' => Unreceived::interrupted()]],
+			],
+			locale: 'en',
+			messages: $pack,
+		)];
+
+		$contact = new Definition('UTC', 'contact');
+		$contact->add(
+			$method = $contact->createEnumField('method', ['email', 'phone']),
+			$phone = $contact->createTextField('phone'),
+		);
+		$contact->addRule($method->when()->equals('email')->thenIgnore($phone));
+
+		yield 'a field a rule ignored' => [$contact->validate((object) ['method' => 'email', 'phone' => '0412'])];
+
 		foreach (RoundTripTest::rules() as $name => [$addRule, $matching]) {
 			$schema = RoundTripTest::ruleSchema();
 			$addRule($schema);
@@ -188,6 +214,19 @@ final class SpecificationTest extends TestCase
 		$this->assertSame(
 			[...array_map(static fn(Strength $tier): string => $tier->value, Strength::cases()), null],
 			self::resolutionDefinition()->{'$defs'}->strength->enum ?? null,
+		);
+	}
+
+	/**
+	 * Every way a shape can fail is a word a reader has to be ready for, so the format lists
+	 * exactly those, beside the three verdicts that are not failures.
+	 */
+	#[Test]
+	public function the_resolution_format_allows_exactly_the_shape_words_there_are(): void
+	{
+		$this->assertSame(
+			['passed', 'pending', 'skipped', ...Vocabulary::SHAPE_PROBLEMS],
+			self::resolutionDefinition()->{'$defs'}->shape->enum ?? null,
 		);
 	}
 

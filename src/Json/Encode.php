@@ -6,6 +6,7 @@ namespace Meraki\Schema\Json;
 use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Field\HasParts;
 use Meraki\Schema\Field\Slot;
+use Meraki\Schema\Field\Unreceived;
 use Meraki\Schema\Scope;
 use Meraki\Schema\ValidationStatus;
 use Brick\DateTime\Instant;
@@ -44,6 +45,8 @@ final class Encode
 	{
 		return match (true) {
 			$value === null, is_scalar($value) => $value,
+			// Nothing arrived, so nothing is written as having been given.
+			$value instanceof Unreceived => null,
 			$value instanceof BackedEnum => $value->value,
 			$value instanceof Scope => ['$scope' => (string) $value],
 			$value instanceof Slot\Source => (string) $value->id,

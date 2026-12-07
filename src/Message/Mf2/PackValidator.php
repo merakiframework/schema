@@ -151,7 +151,7 @@ final class PackValidator
 	}
 
 	/**
-	 * The keys a pack needs for every failure to have *something* to say: the two shape problems,
+	 * The keys a pack needs for every failure to have *something* to say: every shape problem,
 	 * every constraint name at its generic rung, and a name for every kind and part a message can
 	 * interpolate.
 	 *

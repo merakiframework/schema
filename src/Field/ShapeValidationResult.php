@@ -29,9 +29,10 @@ use Meraki\Schema\ValidationStatus;
  * ### Failing says which way it failed
  *
  * A failure carries a {@see ShapeProblem}: `Missing` when nothing was submitted for a field that
- * required something, `Unreadable` when something arrived that could not be read. These need
- * different sentences, and the only way to tell them apart used to be inspecting `$given` at the
- * call site.
+ * required something, `Unreadable` when something arrived that could not be read, `Oversized` or
+ * `Interrupted` when the port that read the request says something was sent and never arrived
+ * whole ({@see Unreceived}). These need different sentences, and the only way to tell the first
+ * two apart used to be inspecting `$given` at the call site.
  */
 final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 {
@@ -60,6 +61,12 @@ final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 		return new self(ValidationStatus::Failed, ShapeProblem::Unreadable);
 	}
 
+	/** Something was sent and never arrived whole, as the port that read the request says. */
+	public static function unreceived(Unreceived $given): self
+	{
+		return new self(ValidationStatus::Failed, $given->problem);
+	}
+
 	/** Nothing arrived and the field said that was acceptable. */
 	public static function skip(): self
 	{
@@ -74,17 +81,19 @@ final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 
 	/**
 	 * One word for the verdict and, when it failed, which way: `passed`, `pending`, `skipped`,
-	 * `missing` or `unreadable`.
+	 * `missing`, `unreadable`, `oversized` or `interrupted`.
 	 *
-	 * The two failures are written as themselves rather than as `failed` because a UI needs them
-	 * apart more than it needs the word "failed" — "this is required" and "that is not a date" are
-	 * different sentences. A failure always says which, so five words cover every case.
+	 * The failures are written as themselves rather than as `failed` because a UI needs them apart
+	 * more than it needs the word "failed" — "this is required" and "that is not a date" are
+	 * different sentences. A failure always says which, so seven words cover every case.
 	 */
 	public function jsonSerialize(): string
 	{
 		return match ($this->problem) {
 			ShapeProblem::Missing => 'missing',
 			ShapeProblem::Unreadable => 'unreadable',
+			ShapeProblem::Oversized => 'oversized',
+			ShapeProblem::Interrupted => 'interrupted',
 			null => Json\Encode::status($this->status),
 		};
 	}

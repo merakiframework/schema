@@ -98,7 +98,8 @@ final class ResolutionDocumentTest extends TestCase
 						"shape": "passed",
 						"constraints": [],
 						"messages": [],
-						"alteredByRule": false
+						"alteredByRule": false,
+						"ignored": false
 					},
 					{
 						"field": {"type": "slot", "name": "appointment", "source": "extended_consult", "slotType": "date-time"},
@@ -108,7 +109,8 @@ final class ResolutionDocumentTest extends TestCase
 						"shape": "passed",
 						"constraints": [{"name": "available", "status": "failed", "bound": "extended_consult"}],
 						"messages": [],
-						"alteredByRule": true
+						"alteredByRule": true,
+						"ignored": false
 					},
 					{
 						"field": {"type": "text", "name": "username", "minLength": 3},
@@ -122,7 +124,8 @@ final class ResolutionDocumentTest extends TestCase
 							{"name": "pattern", "status": "skipped"}
 						],
 						"messages": ["Use at least 3 characters."],
-						"alteredByRule": false
+						"alteredByRule": false,
+						"ignored": false
 					},
 					{
 						"field": {"type": "password", "name": "secret"},
@@ -141,6 +144,7 @@ final class ResolutionDocumentTest extends TestCase
 						],
 						"messages": ["Choose a passphrase of at least 8 characters."],
 						"alteredByRule": false,
+						"ignored": false,
 						"strength": null
 					}
 				]
@@ -181,6 +185,7 @@ final class ResolutionDocumentTest extends TestCase
 				],
 				'messages' => [],
 				'alteredByRule' => false,
+				'ignored' => false,
 				'strength' => null,
 			],
 			$written['fields'][3],

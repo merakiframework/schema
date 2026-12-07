@@ -89,6 +89,8 @@ pack does not mean forking it.
 
 shape.missing = This {$kind} is required.
 shape.unreadable = That is not a valid {$kind}.
+shape.oversized = That {$kind} is too large to send.
+shape.interrupted = That {$kind} did not arrive in full. Try again.
 
 kind.EmailAddress = email address
 part.postal_code = postal code

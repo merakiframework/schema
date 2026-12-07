@@ -232,6 +232,28 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	}
 
 	/**
+	 * Whether a rule ignored this field on this request: whatever was sent never reached it, and
+	 * it was judged on nothing — required or not. A form leaves it out.
+	 */
+	public function wasIgnored(): bool
+	{
+		return Rule\Application::ignores($this->appliedOutcomes);
+	}
+
+	/**
+	 * The same field judged on nothing: its shape and every constraint skipped.
+	 *
+	 * What a rule ignoring a field comes to. Judging it as empty instead failed a required field as
+	 * missing — a failure nobody could fix, since anything typed into it was thrown away.
+	 *
+	 * @internal for the request lifecycle, which knows when a rule ignored the field
+	 */
+	public function notJudged(): self
+	{
+		return $this->withResults(Field\ShapeValidationResult::skip(), ...$this->field->constraints->allSkipped());
+	}
+
+	/**
 	 * This field's entry in a resolution document.
 	 *
 	 * `field` is the effective definition, so a UI draws what the rules left rather than what the
@@ -242,6 +264,9 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	 * Every constraint is listed, with the limit it applied: a UI takes `minlength` from here,
 	 * baselines included, which the definition document deliberately never carries. On a field
 	 * resolved for drawing rather than validated, each one is pending.
+	 *
+	 * `ignored` says a rule took the field out of this request, so a form leaves it out without
+	 * re-running the rules. Such a field is judged on nothing, so it never fails.
 	 *
 	 * A field with more to say adds to this rather than replacing it — a collection writes its rows
 	 * under `items`, a password the tier its secret reached under `strength` — so every entry has
@@ -261,6 +286,7 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 			'constraints' => $this->constraints->results,
 			'messages' => $this->messages,
 			'alteredByRule' => $this->wasAlteredByRule(),
+			'ignored' => $this->wasIgnored(),
 		];
 	}
 

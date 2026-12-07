@@ -36,7 +36,7 @@ final class Vocabulary
 	public const FIXED_KEYS = ['list.separator', 'list.lastSeparator', 'bound.true', 'bound.false'];
 
 	/** Why a shape can fail; the suffixes of a `shape.*` key. */
-	public const SHAPE_PROBLEMS = ['missing', 'unreadable'];
+	public const SHAPE_PROBLEMS = ['missing', 'unreadable', 'oversized', 'interrupted'];
 
 	/** What a `shape.*` message may name. */
 	public const SHAPE_VARIABLES = ['field', 'kind'];

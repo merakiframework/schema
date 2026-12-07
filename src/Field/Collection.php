@@ -343,7 +343,7 @@ final readonly class Collection implements Field
 			$source,
 			$this->evaluatedAt(),
 			$this->eachItem($given, static fn(Field $f, mixed $v, array $o): ResolvedField => self::validatedLeaf($f, $v, $o)),
-			...$this->check($items, $source, $policy),
+			...$this->check($given instanceof Unreceived ? $given : $items, $source, $policy),
 		);
 	}
 
@@ -625,6 +625,8 @@ final readonly class Collection implements Field
 	}
 
 	/**
+	 * @param Value|Unreceived|mixed $items the list as read, or what was given when it could not
+	 *        be read — an {@see Unreceived} included, so its problem reaches the verdict
 	 * @return list<ConstraintValidationResult|ShapeValidationResult>
 	 */
 	private function check(
@@ -640,6 +642,12 @@ final readonly class Collection implements Field
 		// keeps the submitted input so a form can echo it back — so what arrives here is either the
 		// value object or the raw input, and having one is exactly the test that it was readable.
 		// No second opinion on the shape, which is what used to let parse() and check() disagree.
+		if ($items instanceof Unreceived) {
+			// The port says the list was sent and never arrived whole — told apart from a list
+			// that arrived unusable, because the user needs a different sentence.
+			return [ShapeValidationResult::unreceived($items), ...$this->constraints->allSkipped()];
+		}
+
 		if (!$items instanceof Value) {
 			// Nothing to count, so the count constraints are skipped rather than failed.
 			//
@@ -691,11 +699,12 @@ final readonly class Collection implements Field
 				$name = (string) $field->name;
 				$outcomes = Rule\Application::forField($applied, $name);
 
-				// A rule that ignored this field in this row means "treat it as though the row said
-				// nothing", exactly as it does for a schema field.
-				$value = Rule\Application::ignores($outcomes) ? null : ($values[$name] ?? null);
+				// A rule that ignored this field in this row takes it out of the row, exactly as it
+				// does a schema field: nothing sent reaches it, and nothing is asked of it.
+				$ignored = Rule\Application::ignores($outcomes);
+				$leaf = $each($field, $ignored ? null : ($values[$name] ?? null), $outcomes);
 
-				$fields[] = $each($field, $value, $outcomes);
+				$fields[] = $ignored ? $leaf->notJudged() : $leaf;
 			}
 
 			// Keyed by the same key, so itemAt() is a lookup rather than a scan — and so a named

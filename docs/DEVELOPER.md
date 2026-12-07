@@ -208,16 +208,17 @@ guarantees and must keep one:
 - it returns a value object, **or raises** `MalformedValue`. Never `null`
 - whatever it returns is exactly what the constraints will see
 
-**5. The shape is judged.** `AtomicField::check()` decides between four cases:
+**5. The shape is judged.** `AtomicField::check()` decides between five cases:
 
 | | |
 | --- | --- |
+| the port says it never arrived whole (`Unreceived`) | shape **oversized** or **interrupted**, constraints skipped |
 | nothing arrived, field is optional | shape **skipped**, constraints skipped |
 | nothing arrived, field is required | shape **missing**, constraints skipped |
 | something arrived, `parse()` refused it | shape **unreadable**, constraints skipped |
 | something arrived and parsed | shape **passes**, constraints run |
 
-Notice that constraints are *skipped* in the first three, never failed. A skipped constraint is
+Notice that constraints are *skipped* in the first four, never failed. A skipped constraint is
 not a quiet pass — it means the question was never asked.
 
 **6. Constraints run.** Each one gets the parsed value and answers `true`, `false`, or `null`.

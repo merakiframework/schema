@@ -10,6 +10,92 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Say what required, optional and ignored each mean
+
+`3ccfa707` · 2026-12-07
+
+Required and optional are about what must be given; ignored is about whether
+anything is wanted at all, which is why ignoring does not care whether the
+field is required or optional. The new page sets the three side by side,
+says which to use by asking what you would do with an answer, and shows what
+the resolution and a form make of each. An empty optional field and an
+ignored one are both skipped, and only `ignored` tells them apart.
+
+Parts cannot be any of the three yet: a country's format decides which an
+address uses, and a part it does not use fails if sent. Giving parts the same
+three words, defaulting from the country's data, is now on the roadmap.
+
+### Ignore an unchosen contact without making it optional first
+
+`07919cc9` · 2026-12-07
+
+An ignored field is judged on nothing whether it is required or optional, so
+pairing makeOptional() with thenIgnore() added nothing. The contact-method
+tests now ignore the unchosen branch and nothing else, which also shows that
+a required field a rule ignored does not fail.
+
+### Update history
+
+`1c727503` · 2026-12-07
+
+### An ignored field is judged on nothing, and its entry says it was ignored
+
+`e22c810c` · 2026-12-07
+
+A rule that ignored a field discarded what was sent and then judged the
+field as empty, so an ignored field that was still required failed as
+missing -- a failure nobody could fix, because anything typed into it
+was thrown away. Every rule had to pair thenIgnore() with makeOptional()
+to avoid it.
+
+Ignoring now takes the field out of the request altogether: its shape
+and every constraint are skipped, required or not, so it never fails.
+The same holds for a field a row rule ignored in one row, and for a
+whole collection. thenIgnore() alone is enough; the paired form still
+works.
+
+Every entry in the resolution document says `ignored`, true or false,
+and ResolvedField::wasIgnored() says the same in PHP. A form leaves out
+what the rules ignored without running them -- which is how
+schema-html hides a field by rule, as 1.x did.
+
+composer.lock follows merakiframework/schema-spec#1, which adds the key.
+
+### Update history
+
+`3899befe` · 2026-12-07
+
+### A port can say an upload never arrived, and the field fails as oversized or interrupted
+
+`791a4336` · 2026-12-07
+
+A failed upload had no honest way in. The port could hand over the scraps
+-- a partial upload's name, type and size look fine, so a file that is
+not there passed -- or nothing, which reads as "required" moments after
+the user chose a file. Neither says what happened, and only whatever read
+the request knows.
+
+Field\Unreceived is that port saying so, in words that are not one
+SAPI's: Unreceived::oversized() for something turned away for its size,
+Unreceived::interrupted() for something cut off partway. Any field takes
+one in place of a value. It fails the shape under two new ShapeProblem
+cases, written in the resolution document as `oversized` and
+`interrupted`, whether or not the field is optional: the user did send
+something. The constraints are skipped, no default stands in, and `given`
+is written as null because nothing arrived.
+
+A pack words each as its own key, shape.oversized and shape.interrupted,
+with the usual per-kind rungs; the validator now expects both, as it
+expects every shape problem. The translator takes the word from the
+document rather than a second list, so the two cannot disagree.
+
+A server that cannot store uploads at all is deliberately not a verdict:
+it is not the user's to fix, so the port raises.
+
+### Update history
+
+`d74a92f8` · 2026-12-06
+
 ### A password's entry says which strength tier its secret reached
 
 `98895c72` · 2026-12-06
