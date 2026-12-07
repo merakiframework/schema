@@ -222,9 +222,11 @@ final class Definition implements \JsonSerializable
 		$prefilled = $prefilledWith === null ? [] : $this->extractData($prefilledWith);
 		$working = clone $this;
 
-		// Conditions resolve values from $given via ScopeResolver, so nothing is staged
-		// onto the copies: they carry the definition only, and rules change that.
-		$applied = $working->applyRules($given);
+		// Conditions resolve values via ScopeResolver, so nothing is staged onto the copies: they
+		// carry the definition only, and rules change that. A rule asks about the value the field
+		// will be judged on, so it sees a prefill where nothing was submitted; the resolver lets
+		// the authored default stand in where there is neither.
+		$applied = $working->applyRules(self::standingOn($given, $prefilled));
 
 		/** @var array<string, list<AppliedOutcome>> $byField */
 		$byField = [];
@@ -301,14 +303,34 @@ final class Definition implements \JsonSerializable
 	 * two passes: a rule reading `#/fields/x/optional` must see the value as it stands when that
 	 * rule runs, including any change an earlier rule made.
 	 *
-	 * @param array<string, mixed> $given
+	 * @param array<string, mixed> $values what each field stands on, by name
 	 * @return list<AppliedOutcome>
 	 */
-	private function applyRules(array $given): array
+	private function applyRules(array $values): array
 	{
-		[$this->fields, $applied] = Rule\Application::of($this->rules, $this->fields, $given);
+		[$this->fields, $applied] = Rule\Application::of($this->rules, $this->fields, $values);
 
 		return $applied;
+	}
+
+	/**
+	 * What each field stands on before its default: what was submitted, else its prefill.
+	 *
+	 * The precedence the field itself follows, so a rule and the field it reads never disagree
+	 * about the value. A rule used to see only what was submitted, so a prefilled choice switched
+	 * nothing on until the form had been sent once.
+	 *
+	 * @param array<string, mixed> $given
+	 * @param array<string, mixed> $prefilled
+	 * @return array<string, mixed>
+	 */
+	private static function standingOn(array $given, array $prefilled): array
+	{
+		foreach ($prefilled as $name => $value) {
+			$given[$name] ??= $value;
+		}
+
+		return $given;
 	}
 
 	/**
