@@ -10,6 +10,37 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A port can say an upload never arrived, and the field fails as oversized or interrupted
+
+`791a4336` · 2026-12-07
+
+A failed upload had no honest way in. The port could hand over the scraps
+-- a partial upload's name, type and size look fine, so a file that is
+not there passed -- or nothing, which reads as "required" moments after
+the user chose a file. Neither says what happened, and only whatever read
+the request knows.
+
+Field\Unreceived is that port saying so, in words that are not one
+SAPI's: Unreceived::oversized() for something turned away for its size,
+Unreceived::interrupted() for something cut off partway. Any field takes
+one in place of a value. It fails the shape under two new ShapeProblem
+cases, written in the resolution document as `oversized` and
+`interrupted`, whether or not the field is optional: the user did send
+something. The constraints are skipped, no default stands in, and `given`
+is written as null because nothing arrived.
+
+A pack words each as its own key, shape.oversized and shape.interrupted,
+with the usual per-kind rungs; the validator now expects both, as it
+expects every shape problem. The translator takes the word from the
+document rather than a second list, so the two cannot disagree.
+
+A server that cannot store uploads at all is deliberately not a verdict:
+it is not the user's to fix, so the port raises.
+
+### Update history
+
+`d74a92f8` · 2026-12-06
+
 ### A password's entry says which strength tier its secret reached
 
 `98895c72` · 2026-12-06
