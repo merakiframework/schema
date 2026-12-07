@@ -10,6 +10,15 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Ignore an unchosen contact without making it optional first
+
+`07919cc9` · 2026-12-07
+
+An ignored field is judged on nothing whether it is required or optional, so
+pairing makeOptional() with thenIgnore() added nothing. The contact-method
+tests now ignore the unchosen branch and nothing else, which also shows that
+a required field a rule ignored does not fail.
+
 ### Update history
 
 `1c727503` · 2026-12-07

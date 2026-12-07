@@ -120,7 +120,9 @@ user has correctly filled in, and neither can the field being empty. The resolut
 it `"ignored": true`, so a form can leave it out.
 
 It is the one outcome with a named verb, because ignoring is about *this request* rather than
-about the field's definition.
+about the field's definition. Ignore it rather than making it optional: optional means you would
+keep an answer if one were given. [REQUIRED-OPTIONAL-IGNORED.md](REQUIRED-OPTIONAL-IGNORED.md) has
+the three side by side.
 
 ## Showing people what they typed
 
