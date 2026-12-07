@@ -10,6 +10,10 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Update history
+
+`1c727503` · 2026-12-07
+
 ### An ignored field is judged on nothing, and its entry says it was ignored
 
 `e22c810c` · 2026-12-07
