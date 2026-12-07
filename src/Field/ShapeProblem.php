@@ -6,9 +6,10 @@ namespace Meraki\Schema\Field;
 /**
  * Why a field had no usable value.
  *
- * Two different problems that used to be one verdict. Both make the shape fail, and both stop
- * every constraint from running, but they are not the same thing and a form cannot say the same
- * sentence about them: one wants "this is required", the other "this is not a valid duration".
+ * Different problems that used to be one verdict. Each makes the shape fail and stops every
+ * constraint from running, but they are not the same thing and a form cannot say the same
+ * sentence about them: one wants "this is required", another "this is not a valid duration", and
+ * the last two "that file is too large" and "the upload did not finish".
  *
  * Telling them apart used to mean reading `$given === null` at the call site — the
  * disentangling-by-hand that splitting `type` off from the constraints was supposed to end. It
@@ -32,4 +33,18 @@ enum ShapeProblem
 	 * field was handed something, and that something was unusable.
 	 */
 	case Unreadable;
+
+	/**
+	 * Something was sent that was too large to be received, so nothing of it arrived.
+	 *
+	 * Only whatever read the request can know this, so it says so with {@see Unreceived}.
+	 */
+	case Oversized;
+
+	/**
+	 * Something started to arrive and stopped partway: an upload cut off.
+	 *
+	 * Only whatever read the request can know this, so it says so with {@see Unreceived}.
+	 */
+	case Interrupted;
 }

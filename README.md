@@ -150,7 +150,8 @@ $field->forConstraint('maxLength')->status->name;  // 'Skipped'
 ```
 
 `missing` and `unreadable` are kept apart, because "this is required" and "this is not an email
-address" are different sentences.
+address" are different sentences. So are `oversized` and `interrupted`, which a port reports by
+handing over `Field\Unreceived` for an upload that never arrived whole.
 
 ## Where error messages come from
 

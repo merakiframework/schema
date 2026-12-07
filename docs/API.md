@@ -338,6 +338,24 @@ Those three keys, and no others. PHP's `$_FILES` entry also carries `tmp_name`, 
 is a fact about the file — they describe how one language's web SAPI received a transfer, and a
 port in another language has none of them. Take the three out of the upload yourself.
 
+**An upload that did not arrive is not a file.** When the transfer failed, hand over
+`Field\Unreceived` instead of the three: `Unreceived::oversized()` for one the server turned away
+for its size, `Unreceived::interrupted()` for one cut off partway. The field fails its shape as
+`oversized` or `interrupted` — whether or not it is optional, because the user did send something
+— and a pack words each as its own sentence. Handing over the scraps instead lets a partial upload
+pass: its name, type and size look fine. A server that cannot store uploads at all is not the
+user's to fix, so raise rather than report it.
+
+```php
+$cv = match ($upload['error']) {
+    UPLOAD_ERR_OK => (object) ['name' => $upload['name'], 'type' => $upload['type'], 'size' => $upload['size']],
+    UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => Unreceived::oversized(),
+    UPLOAD_ERR_PARTIAL => Unreceived::interrupted(),
+    UPLOAD_ERR_NO_FILE => null,
+    default => throw new UploadFailed($upload['error']), // yours: the server's fault
+};
+```
+
 `$type` is the MIME type the **client claimed**, not a verified one. `File\Value` says so in as
 many words, and `allowedTypes` checks an assertion rather than a fact.
 
@@ -680,9 +698,10 @@ applies as pending, carrying its bound, so the blank form is the same document w
 `pending`. That is where a UI gets `minlength="8"` for a password nobody configured: baselines
 reach a UI here, and never through the definition document.
 
-**`shape` is one word:** `passed`, `pending`, `skipped`, `missing` or `unreadable`. The two failures
-are written as themselves because "this is required" and "that is not a date" are different
-sentences.
+**`shape` is one word:** `passed`, `pending`, `skipped`, `missing`, `unreadable`, `oversized` or
+`interrupted`. The failures are written as themselves because "this is required" and "that is not
+a date" are different sentences. The last two come only from a port saying something never arrived
+whole (`Field\Unreceived`), and their `given` is `null`.
 
 **Messages already worded**, in `locale` — the language the provider actually had, or `null` when
 nothing was worded. A field with named parts writes `{"whole": […], "parts": {"postal_code": […]}}`;

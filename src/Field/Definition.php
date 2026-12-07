@@ -377,10 +377,16 @@ trait Definition
 	 * lifecycle decision, and a field getting it differently from its neighbours would make
 	 * results inconsistent across a schema — see docs/FIELD-API.md.
 	 *
+	 * {@see Unreceived} is nothing to read, so no `parse()` is ever handed one.
+	 *
 	 * @param callable(mixed): ParsedValue $parse
 	 */
 	final protected static function readable(callable $parse, mixed $raw): ?ParsedValue
 	{
+		if ($raw instanceof Unreceived) {
+			return null;
+		}
+
 		try {
 			return $parse($raw);
 		} catch (MalformedValue) {

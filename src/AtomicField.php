@@ -6,6 +6,7 @@ namespace Meraki\Schema;
 use Meraki\Schema\Field\ConstraintValidationResult;
 use Meraki\Schema\Field\Definition;
 use Meraki\Schema\Field\ShapeValidationResult;
+use Meraki\Schema\Field\Unreceived;
 
 /**
  * A field holding one value, checked against its own constraints.
@@ -127,6 +128,13 @@ abstract readonly class AtomicField implements Field
 		ValueSource $source = ValueSource::Submitted,
 		PrefillPolicy $policy = PrefillPolicy::Checked,
 	): array {
+		if ($raw instanceof Unreceived) {
+			// Something was sent and the port that read the request says it never arrived whole.
+			// It fails whether or not the field is optional: the user did send something, and
+			// "skipped" would hand on a form missing the file they chose.
+			return [ShapeValidationResult::unreceived($raw), ...$this->constraints->allSkipped()];
+		}
+
 		if ($raw === null) {
 			// Nothing was submitted and no default stood in. Only acceptable when the field says so.
 			$shape = $this->optional

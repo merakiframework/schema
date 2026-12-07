@@ -61,15 +61,12 @@ final class Mf2Translator implements Translator
 
 	public function forShape(Field $field, Field\ShapeValidationResult $shape): ?string
 	{
-		$problem = match (true) {
-			$shape->wasMissing() => 'missing',
-			$shape->wasUnreadable() => 'unreadable',
-			default => null,
-		};
-
-		if ($problem === null) {
+		if ($shape->problem === null) {
 			return null;
 		}
+
+		// The word the document writes, so a pack's key and a document's shape cannot disagree.
+		$problem = $shape->jsonSerialize();
 
 		$kind = self::kindOf($field);
 
