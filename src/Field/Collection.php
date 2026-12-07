@@ -699,11 +699,12 @@ final readonly class Collection implements Field
 				$name = (string) $field->name;
 				$outcomes = Rule\Application::forField($applied, $name);
 
-				// A rule that ignored this field in this row means "treat it as though the row said
-				// nothing", exactly as it does for a schema field.
-				$value = Rule\Application::ignores($outcomes) ? null : ($values[$name] ?? null);
+				// A rule that ignored this field in this row takes it out of the row, exactly as it
+				// does a schema field: nothing sent reaches it, and nothing is asked of it.
+				$ignored = Rule\Application::ignores($outcomes);
+				$leaf = $each($field, $ignored ? null : ($values[$name] ?? null), $outcomes);
 
-				$fields[] = $each($field, $value, $outcomes);
+				$fields[] = $ignored ? $leaf->notJudged() : $leaf;
 			}
 
 			// Keyed by the same key, so itemAt() is a lookup rather than a scan — and so a named

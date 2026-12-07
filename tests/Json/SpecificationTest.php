@@ -173,6 +173,15 @@ final class SpecificationTest extends TestCase
 			messages: $pack,
 		)];
 
+		$contact = new Definition('UTC', 'contact');
+		$contact->add(
+			$method = $contact->createEnumField('method', ['email', 'phone']),
+			$phone = $contact->createTextField('phone'),
+		);
+		$contact->addRule($method->when()->equals('email')->thenIgnore($phone));
+
+		yield 'a field a rule ignored' => [$contact->validate((object) ['method' => 'email', 'phone' => '0412'])];
+
 		foreach (RoundTripTest::rules() as $name => [$addRule, $matching]) {
 			$schema = RoundTripTest::ruleSchema();
 			$addRule($schema);

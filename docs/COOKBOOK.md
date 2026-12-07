@@ -114,8 +114,10 @@ the field they *didn't* choose:
 $schema->addRule($method->when()->notEquals('email')->thenIgnore($email));
 ```
 
-`thenIgnore()` discards the submitted value for that field, so it validates as though nothing was
-sent — stale text left in a hidden input cannot fail a form the user has correctly filled in.
+`thenIgnore()` takes the field out of this request: the submitted value is discarded and the field
+is judged on nothing, required or not — stale text left in a hidden input cannot fail a form the
+user has correctly filled in, and neither can the field being empty. The resolution document marks
+it `"ignored": true`, so a form can leave it out.
 
 It is the one outcome with a named verb, because ignoring is about *this request* rather than
 about the field's definition.

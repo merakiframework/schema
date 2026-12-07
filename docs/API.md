@@ -663,7 +663,8 @@ definition format.
             "shape": "passed",
             "constraints": [{"name": "available", "status": "failed", "bound": "extended_consult"}],
             "messages": [],
-            "alteredByRule": true
+            "alteredByRule": true,
+            "ignored": false
         },
         {
             "field": {"type": "password", "name": "secret"},
@@ -677,6 +678,7 @@ definition format.
             ],
             "messages": ["Choose a passphrase of at least 8 characters."],
             "alteredByRule": false,
+            "ignored": false,
             "strength": null
         }
     ]
@@ -692,6 +694,11 @@ what comes back. Live checking is the same thing on `change`.
 definition format — above, asking for the extended consult moved the slot to another source, and a
 UI reading `source` fetches the right weeks without knowing a rule exists. `alteredByRule` says the
 change was a rule's rather than the author's.
+
+**`ignored` says a rule took the field out of this request.** Whatever was sent never reached it,
+and it is judged on nothing — its shape and every constraint skipped, required or not — so it never
+fails and a form leaves it out. `thenIgnore()` alone is enough; pairing it with `makeOptional()`, as
+was needed when an ignored field was judged as empty, still works and is no longer necessary.
 
 **Every constraint, with its limit — pending ones too.** `resolve()` lists each constraint a field
 applies as pending, carrying its bound, so the blank form is the same document with every status

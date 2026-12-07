@@ -259,6 +259,12 @@ final class Definition implements \JsonSerializable
 			// The field settles Default from here: only it knows whether it has one.
 			$result = $each($field, $value, $outcomes, $source);
 
+			// Ignored is out of this request altogether, so nothing is asked of it either — judged
+			// as empty, a required field would fail in a way the user could never fix.
+			if ($ignored && $result instanceof ResolvedField) {
+				$result = $result->notJudged();
+			}
+
 			// After the verdict, never before. Nothing about a language may change what was
 			// decided, and doing it here rather than inside the field is what keeps that true —
 			// a field has no provider and cannot acquire one.
