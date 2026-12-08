@@ -10,6 +10,17 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Plan skipping a wizard step whose answers are all prefilled
+
+`21016b8c` · 2026-12-08
+
+A step with prefilled answers is always drawn today, and stays that way
+for now. The roadmap records the option to skip one: per step, off by
+default, going forward only, and only when every field on it was
+prefilled (a default does not count) and passes. A wizard that skips
+steps must end on a review, so no answer goes unseen before it is sent.
+It belongs to schema-html, so it sits with that package's planned work.
+
 ### A rule sees a prefill where nothing was submitted
 
 `476b45d6` · 2026-12-07
