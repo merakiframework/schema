@@ -10,6 +10,13 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Put the part import where the import tiers expect it
+
+`a02ed5cd` · 2026-12-08
+
+The style check orders each tier's imports by name, so `Field\Part`
+follows `Field\ParsedValue` rather than `Field\HasParts`.
+
 ### A part is named by its case, not a string
 
 `8de8ec25` · 2026-12-08

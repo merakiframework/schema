@@ -483,6 +483,35 @@ string, so submitted records, documents and language packs do not change.
 A path still names a part as text, `Scope::parse('#/fields/billing/value/country')`, because that is
 how a document stores a rule. A misspelt one is refused where the rule is added, as before.
 
+### A rule's change to a map is merged by entry
+
+Two rules that set different entries of one map now both apply. Before, a rule stored the whole
+map, so the later one put the other's entry back as authored:
+
+```php
+$deposit = $schema->createMoneyField('deposit', ['AUD' => 2, 'USD' => 2])->minAmountOf('AUD', '10.00');
+
+$schema->addRules(
+    $tier->when()->equals('gold')->then($deposit->minAmountOf('AUD', '20.00')),
+    $vip->when()->equals(true)->then($deposit->minAmountOf('USD', '30.00')),
+);
+// Gold and VIP: at least 20 AUD or 30 USD. It used to be 10 AUD or 30 USD.
+```
+
+| | before | now |
+| --- | --- | --- |
+| `$applied->outcome->changes['minAmounts']` | the whole map | a `Rule\Outcome\MergePatch`: `$patch->set` and `$patch->removed` |
+| a change to a map in a document | the whole map | a JSON Merge Patch (RFC 7386): the entries changed, `null` for one taken out |
+| a change to a list, such as `allowedCountries` | the whole list | unchanged: the whole list, and the later rule's list wins |
+
+A map is any array property keyed by name. That is read from the property's value, not declared,
+so a field type of your own gets the same behaviour.
+
+**Re-save a document written by `2.0.0-alpha.3` or earlier if a rule in it changes
+`allowedCurrencies`.** That change used to replace the whole map, and now adds to it. One
+written then also lost the field's minimum and maximum amounts when it was read back, so the
+rule applied differently from the one you wrote.
+
 ### Rules
 
 Rules are built as values and then added, instead of being declared inline through a closure
@@ -504,7 +533,8 @@ $schema->addRule(
 
 - **An outcome is the field, configured.** `then($insurance->makeRequired()->mustBeAccepted())` —
   every wither is a rule outcome, including ones on your own field types. The rule stores the
-  *difference*, so two rules touching different properties of one field both apply.
+  *difference*, so two rules touching different properties of one field both apply, and so do two
+  touching different entries of one map.
 - **`allOf()` / `anyOf()` compose conditions**, never rules, so there is exactly one `then` per
   rule. `else()` and `elseIgnore()` give you what `1.x` made you write as a second rule with a
   hand-inverted condition that drifted out of step with the first.

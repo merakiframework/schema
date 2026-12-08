@@ -337,6 +337,25 @@ knowing if you build scopes dynamically.
 
 ## Recently fixed
 
+### B10 — two rules changing one map undid each other
+
+**Fixed before `2.0.0`.** A rule stores what it changed rather than the field it was handed, so
+two rules touching one field compose. A map was stored whole, though. A rule raising the AUD
+minimum of a `Money` field also carried the USD minimum as authored, and put it back over
+whatever another rule had raised it to, so whichever rule ran last won the entire map.
+
+A map keyed by name is now stored as a JSON Merge Patch of the entries a rule changed, with
+`null` for one taken out, and laid over the field as it stands. See
+[API.md](API.md#the-outcomes).
+
+The same fix closed a second fault in the document form. A rule that only allowed one more
+currency was read back as replacing `allowedCurrencies`, which also cleared the field's minimum
+and maximum amounts. So the rule read from a document did not apply the way the rule as written
+did.
+
+A list, such as `allowedCountries`, is still replaced whole. Its entries have no names to merge
+by, so of two rules changing one list, the later one's list wins.
+
 ### Collection failures carried no item index
 
 Every item in a collection was validated against the same template fields and the results were
