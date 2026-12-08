@@ -384,6 +384,7 @@ final readonly class Reader
 					static fn($f) => $f->streetVisitable,
 					static fn($f) => $f->mustBeVisitable(),
 				),
+				'partPresence' => self::partPresence(Field\Address\Part::class),
 			],
 			$field instanceof Field\Boolean => [
 				'requiresAcceptance' => self::flag(
@@ -410,6 +411,7 @@ final readonly class Reader
 					static fn($f) => $f->mustExpireInFuture,
 					static fn($f) => $f->mustExpireInFuture(),
 				),
+				'partPresence' => self::partPresence(Field\CreditCard\Part::class),
 			],
 			$field instanceof Field\Date, $field instanceof Field\DateTime, $field instanceof Field\Time => [
 				'from' => self::bound(
@@ -662,6 +664,37 @@ final readonly class Reader
 
 			foreach ($entries as $key => $value) {
 				$f = $set($f, (string) $key, $value, "{$at}/{$key}");
+			}
+
+			return $f;
+		};
+	}
+
+	/**
+	 * How present each part is, keyed by the part's name, each said through the wither an author
+	 * calls: `{"dependent_locality": "optional"}` is `makePartOptional(Address\Part::DependentLocality)`.
+	 *
+	 * A change names only the parts it says something about, which is how a rule's change lays
+	 * over what the author said of the rest. A null in one is refused rather than taken to mean
+	 * "back to the default": no wither does that, so no author could have written it.
+	 *
+	 * @param class-string<Field\Part> $partType
+	 */
+	private static function partPresence(string $partType): Closure
+	{
+		return static function ($f, $v, $at, self $reader, TimeZoneRegion $timeZone, bool $isChange) use ($partType): Field {
+			foreach (Read::map($v, $at) as $name => $presence) {
+				$part = Read::enum($partType, (string) $name, "{$at}/{$name}");
+
+				if ($presence === null && $isChange) {
+					throw MalformedDocument::cannotBeUndone("{$at}/{$name}");
+				}
+
+				$f = match (Read::enum(Field\Presence::class, $presence, "{$at}/{$name}")) {
+					Field\Presence::Required => $f->makePartRequired($part),
+					Field\Presence::Optional => $f->makePartOptional($part),
+					Field\Presence::Ignored => $f->ignorePart($part),
+				};
 			}
 
 			return $f;

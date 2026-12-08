@@ -31,6 +31,16 @@ interface Part extends BackedEnum
 	public function isList(): bool;
 
 	/**
+	 * Whether the value is not this kind of value at all without this part.
+	 *
+	 * An address with no country describes no place, and an amount with no currency is only a
+	 * number. Everything else about the value is judged against an essential part, so it is
+	 * always required, and how present it is is not the author's to change: a field refuses to
+	 * make one optional or to ignore it.
+	 */
+	public function isEssential(): bool;
+
+	/**
 	 * Every case's value, in the order the cases are declared. {@see NamesParts} implements it.
 	 *
 	 * @return list<string>

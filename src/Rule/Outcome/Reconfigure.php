@@ -99,9 +99,7 @@ final readonly class Reconfigure implements Outcome
 		$changes = [];
 
 		foreach ($this->changes as $property => $value) {
-			$changes[$property] = $value instanceof MergePatch
-				? $value->over(is_array($current[$property] ?? null) ? $current[$property] : [])
-				: $value;
+			$changes[$property] = $value instanceof MergePatch ? $value->onto($current[$property] ?? null) : $value;
 		}
 
 		return $field->reconfiguredWith($changes);

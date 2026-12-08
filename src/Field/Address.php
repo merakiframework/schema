@@ -8,10 +8,10 @@ use Meraki\Schema\Exception\InvalidConfiguration;
 use Meraki\Schema\Field\Address\Precision;
 use Meraki\Schema\Field\Address\Requirements;
 use Meraki\Schema\Field\Address\Value;
+use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\Rule\Matcher;
 use Meraki\Schema\ValueScope;
-use Closure;
 
 /**
  * A postal or street address, held as one {@see Value} — the way {@see File} holds a
@@ -40,9 +40,23 @@ use Closure;
  * Everything country-driven is unanswerable until a country is submitted, and a field allows any
  * of them by default, so {@see self::requirementsFor()} is how a port asks in advance.
  *
+ * ### How present each part is
+ *
+ * Each part is required, optional or ignored, and the country's format says which unless the
+ * author does: a part it requires is required, a part it has a place for is optional, and a part
+ * it has no place for is ignored. {@see self::makePartRequired()}, {@see self::makePartOptional()}
+ * and {@see self::ignorePart()} say otherwise for every country, and a rule on the address's own
+ * country says otherwise for one. The country itself is always required.
+ *
+ * An ignored part is thrown away before the address is read, so it is judged on nothing, even when
+ * what was sent in it could not have been read. A part a country has no place for used to fail
+ * instead, but a form that hides a box when the country changes still posts whatever was left in
+ * it.
+ *
  * @extends AtomicField<array<string, mixed>|Value|null>
+ * @implements HasPartPresence<Address\Part>
  */
-final readonly class Address extends AtomicField
+final readonly class Address extends AtomicField implements HasPartPresence
 {
 	/**
 	 * Post-office boxes and bag services: mailable, but not places you can go. Anchored to the
@@ -75,6 +89,14 @@ final readonly class Address extends AtomicField
 	public bool $streetVisitable;
 
 	/**
+	 * What the author, and any rule, said about how present each part is. **Nothing by default**:
+	 * a part not in it takes what the submitted country's format gives it.
+	 *
+	 * @var PartPresence<Address\Part>
+	 */
+	public PartPresence $partPresence;
+
+	/**
 	 * @param list<string> $allowedCountries
 	 * @throws InvalidConfiguration if a country is not one ISO 3166-1 knows
 	 */
@@ -86,6 +108,7 @@ final readonly class Address extends AtomicField
 
 		$this->precision = self::initially(Precision::Street);
 		$this->streetVisitable = self::initially(false);
+		$this->partPresence = self::initially(PartPresence::none(Address\Part::class));
 		$this->allowedCountries = self::initially(self::supported([], $allowedCountries));
 
 		// Last: every property it reads must already be set.
@@ -141,6 +164,75 @@ final readonly class Address extends AtomicField
 	}
 
 	/**
+	 * Requires the part in every country, whether or not that country's format asks for it.
+	 *
+	 * @throws InvalidConfiguration if the part is the country, which is always required
+	 */
+	public function makePartRequired(Address\Part $part): static
+	{
+		return $this->withPresence($part, Presence::Required);
+	}
+
+	/**
+	 * Accepts the part in every country, and judges it when it is given, whether or not that
+	 * country's format has a place for it.
+	 *
+	 * The way to ask Australians for a local government area such as Lake Macquarie, which
+	 * Australia's postal format has nowhere to put: `makePartOptional(Address\Part::DependentLocality)`,
+	 * in a rule on the country when it is only Australians you are asking.
+	 *
+	 * @throws InvalidConfiguration if the part is the country, which is always required
+	 */
+	public function makePartOptional(Address\Part $part): static
+	{
+		return $this->withPresence($part, Presence::Optional);
+	}
+
+	/**
+	 * Throws the part away in every country before the address is read, so it is judged on
+	 * nothing.
+	 *
+	 * @throws InvalidConfiguration if the part is the country, which is always required
+	 */
+	public function ignorePart(Address\Part $part): static
+	{
+		return $this->withPresence($part, Presence::Ignored);
+	}
+
+	/**
+	 * How present the part is: always required for the country; otherwise what the author or a
+	 * rule said, and failing that what the country's format gives it, seen through the precision
+	 * floor.
+	 *
+	 * Which country is the question. Pass a submitted address and it is that address's own; pass
+	 * a country in any spelling this field accepts and it is that one; pass nothing and it is the
+	 * one this field allows, when it allows exactly one. Null when it depends on a country nobody
+	 * has given: a submitted address with none, or with one this field does not accept.
+	 *
+	 * ```php
+	 * $address->presenceOf(Address\Part::PostalCode, 'AU');       // Presence::Required
+	 * $address->presenceOf(Address\Part::DependentLocality, 'AU'); // Presence::Ignored
+	 * ```
+	 *
+	 * @param Address\Part $part
+	 * @param Value|string|null $value a submitted address, or a country in any spelling
+	 * @throws InvalidConfiguration if the part is not an address's, or if a country is given that
+	 *         ISO 3166-1 does not know or this field does not accept
+	 */
+	public function presenceOf(FieldPart $part, ParsedValue|string|null $value = null): ?Presence
+	{
+		if (!$part instanceof Address\Part) {
+			throw InvalidConfiguration::partBelongsToAnotherValue($part, Address\Part::class);
+		}
+
+		return $this->presenceIn($part, match (true) {
+			is_string($value) => $this->allowedCodeFor($value),
+			$value instanceof Value => $this->acceptedCountryOf($value->countryCode),
+			default => count($this->allowedCountries) === 1 ? $this->allowedCountries[0] : null,
+		});
+	}
+
+	/**
 	 * What each of the given countries asks of an address, keyed by the spelling you asked with.
 	 *
 	 * The one way to read a country-driven bound. There is deliberately no `postalCodeRequired`
@@ -154,6 +246,9 @@ final readonly class Address extends AtomicField
 	 * call also hands back the canonicalisation table a port would otherwise build itself.
 	 *
 	 * With no arguments it answers for every country the field allows.
+	 *
+	 * This is the country's format and nothing else. How present each part is on this field,
+	 * which the author may have changed, is {@see self::presenceOf()}.
 	 *
 	 * @return array<string, Requirements>
 	 * @throws InvalidConfiguration if a country is not one ISO 3166-1 knows, if it is outside
@@ -213,18 +308,33 @@ final readonly class Address extends AtomicField
 	}
 
 	/**
-	 * Turns what was submitted into a {@see Value}.
+	 * Turns what was submitted into a {@see Value}, without the parts that are ignored.
 	 *
 	 * Emptiness, the country pairing, the code-or-name canonicalising and the subdivision are all
 	 * the value's. Each is a fact about an address rather than about this field: no configuration
 	 * makes an address with no country describe a place.
+	 *
+	 * An ignored part is taken out of the record before the value reads it, so a part nobody
+	 * wanted cannot make an address unreadable. Which parts are ignored can depend on the
+	 * country, so that is read first; a country that cannot be read settles nothing, and the
+	 * value says why it cannot.
 	 *
 	 * @param array<string, mixed>|Value $value
 	 */
 	protected function parse(mixed $value): Value
 	{
 		if ($value instanceof Value) {
-			return $value;
+			$ignored = $this->ignoredIn($value->countryCode);
+			$parts = $value->toArray();
+
+			if (array_filter(array_intersect_key($parts, $ignored), static fn(mixed $part): bool => $part !== null) === []) {
+				return $value;
+			}
+
+			return new Value((object) array_filter(
+				array_diff_key($parts, $ignored),
+				static fn(mixed $part): bool => $part !== null,
+			));
 		}
 
 		// An object is a record; an array is a list. An address has named parts, so it arrives
@@ -233,19 +343,26 @@ final readonly class Address extends AtomicField
 			throw MalformedValue::of(Value::class, 'an address is submitted as a record of its parts');
 		}
 
-		return new Value($value);
+		$record = get_object_vars($value);
+		$country = $record['country'] ?? null;
+
+		return new Value((object) array_diff_key(
+			$record,
+			$this->ignoredIn(is_string($country) ? Value::codeFor($country) : null),
+		));
 	}
 
 	/**
-	 * Thirteen constraints, each naming the part it is about rather than embedding this field's name.
+	 * Eleven constraints, each naming the part it is about rather than embedding this field's name.
 	 *
 	 * Every country-driven one reads {@see Requirements}, the same answer
 	 * {@see self::requirementsFor()} gives a port, so what a port renders and what this judges
-	 * cannot drift apart.
+	 * cannot drift apart. Whether a part is required is read through {@see self::presenceOf()},
+	 * the same answer a resolution writes for it.
 	 *
 	 * The declared `bound` on each is only knowable when exactly one country is allowed —
-	 * mirroring the postcode pattern, which has always worked this way — and `boundFor` supplies
-	 * the one that actually applied.
+	 * mirroring the postcode pattern, which has always worked this way — or when the author said
+	 * how present the part is, and `boundFor` supplies the one that actually applied.
 	 */
 	protected function defineConstraints(): Constraint\Set
 	{
@@ -257,13 +374,7 @@ final readonly class Address extends AtomicField
 			new Constraint('countryRequired', $this->namesACountry(...), true, Address\Part::Country),
 			new Constraint('allowedCountries', $this->isAnAllowedCountry(...), $this->allowedCountries, Address\Part::Country),
 
-			new Constraint(
-				'streetRequired',
-				$this->requires('street'),
-				$this->declaredRequirement($declared, 'street'),
-				Address\Part::Street,
-				$this->appliedRequirement('street'),
-			),
+			$this->requirement('streetRequired', Address\Part::Street),
 			new Constraint(
 				'streetLineLimit',
 				$this->withinTheLineLimit(...),
@@ -273,59 +384,14 @@ final readonly class Address extends AtomicField
 			),
 			// No bound: "this must be somewhere you can go" has nothing to interpolate.
 			new Constraint('streetVisitable', $this->isVisitable(...), null, Address\Part::Street),
-			new Constraint(
-				'localityRequired',
-				$this->requires('locality'),
-				$this->declaredRequirement($declared, 'locality'),
-				Address\Part::Locality,
-				$this->appliedRequirement('locality'),
-			),
-			new Constraint(
-				'localityUsed',
-				$this->uses('locality'),
-				$this->declaredUse($declared, 'locality'),
-				Address\Part::Locality,
-				$this->appliedUse('locality'),
-			),
-			new Constraint(
-				'dependentLocalityUsed',
-				$this->uses('dependent_locality'),
-				$this->declaredUse($declared, 'dependent_locality'),
-				Address\Part::DependentLocality,
-				$this->appliedUse('dependent_locality'),
-			),
-			new Constraint(
-				'subdivisionRequired',
-				$this->requires('subdivision'),
-				$this->declaredRequirement($declared, 'subdivision'),
-				Address\Part::Subdivision,
-				$this->appliedRequirement('subdivision'),
-			),
-			new Constraint(
-				'subdivisionUsed',
-				$this->uses('subdivision'),
-				$this->declaredUse($declared, 'subdivision'),
-				Address\Part::Subdivision,
-				$this->appliedUse('subdivision'),
-			),
+			$this->requirement('dependentLocalityRequired', Address\Part::DependentLocality),
+			$this->requirement('localityRequired', Address\Part::Locality),
+			$this->requirement('subdivisionRequired', Address\Part::Subdivision),
 			// No bound: a country's subdivision list runs to sixty-odd entries for the United
 			// States, which no message wants interpolated into it. A port that wants the list
 			// reads it off `requirementsFor()`, which is where it lives.
 			new Constraint('knownSubdivision', $this->isAKnownSubdivision(...), null, Address\Part::Subdivision),
-			new Constraint(
-				'postalCodeRequired',
-				$this->requires('postal_code'),
-				$this->declaredRequirement($declared, 'postal_code'),
-				Address\Part::PostalCode,
-				$this->appliedRequirement('postal_code'),
-			),
-			new Constraint(
-				'postalCodeUsed',
-				$this->uses('postal_code'),
-				$this->declaredUse($declared, 'postal_code'),
-				Address\Part::PostalCode,
-				$this->appliedUse('postal_code'),
-			),
+			$this->requirement('postalCodeRequired', Address\Part::PostalCode),
 			new Constraint(
 				'postalCodeFormat',
 				$this->matchesPostalCodeFormat(...),
@@ -333,6 +399,128 @@ final readonly class Address extends AtomicField
 				Address\Part::PostalCode,
 				fn(Value $address): ?string => $this->rulesFor($address)?->postalCodeFormatFor($address->subdivision),
 			),
+		);
+	}
+
+	// ── how present each part is ───────────────────────────────────────────────────────────
+
+	/**
+	 * @throws InvalidConfiguration if the part is the country, which is always required
+	 */
+	private function withPresence(Address\Part $part, Presence $presence): static
+	{
+		if ($part->isEssential()) {
+			throw InvalidConfiguration::partIsEssential((string) $part->value, 'an address');
+		}
+
+		return $this->with(['partPresence' => $this->partPresence->with($part, $presence)]);
+	}
+
+	/**
+	 * How present the part is in the given country, or null when there is no country to ask.
+	 *
+	 * The author outranks the country, and the country's format is seen through the floor: a part
+	 * the floor declines to require is still one the country has a place for, so it is optional.
+	 */
+	private function presenceIn(Address\Part $part, ?string $country): ?Presence
+	{
+		if ($part->isEssential()) {
+			return Presence::Required;
+		}
+
+		$said = $this->partPresence->of($part);
+
+		if ($said !== null || $country === null) {
+			return $said;
+		}
+
+		$requirements = Requirements::forCountry($country, $this->precision);
+
+		return match (true) {
+			in_array($part->value, $requirements->requiredParts, true) => Presence::Required,
+			in_array($part->value, $requirements->usedParts, true) => Presence::Optional,
+			default => Presence::Ignored,
+		};
+	}
+
+	/**
+	 * The parts ignored in the given country, keyed by name. Without a country, only the ones the
+	 * author ignored: nothing is thrown away on a guess.
+	 *
+	 * @return array<string, true>
+	 */
+	private function ignoredIn(?string $country): array
+	{
+		$ignored = [];
+
+		foreach (Address\Part::cases() as $part) {
+			if ($this->presenceIn($part, $this->acceptedCountryOf($country)) === Presence::Ignored) {
+				$ignored[(string) $part->value] = true;
+			}
+		}
+
+		return $ignored;
+	}
+
+	/** The country, when this field accepts it; null for none or one it does not. */
+	private function acceptedCountryOf(?string $country): ?string
+	{
+		if ($country === null) {
+			return null;
+		}
+
+		return ($this->allowedCountries === [] || in_array($country, $this->allowedCountries, true)) ? $country : null;
+	}
+
+	/**
+	 * A country an author asked about, as its code.
+	 *
+	 * @throws InvalidConfiguration if ISO 3166-1 does not know it or this field does not accept it
+	 */
+	private function allowedCodeFor(string $spelling): string
+	{
+		$code = Value::codeFor($spelling) ?? throw InvalidConfiguration::regionIsNotSupported($spelling);
+
+		if ($this->acceptedCountryOf($code) === null) {
+			throw InvalidConfiguration::countryIsNotAllowedHere($spelling, $this->allowedCountries);
+		}
+
+		return $code;
+	}
+
+	/**
+	 * Whether the part is there, asked only where it is required.
+	 *
+	 * Three answers, and the skip is the important one: a part that is optional or ignored
+	 * leaves its requirement unanswered rather than passing it, so a message pack never has to
+	 * explain a check that was never relevant. The bound is whether the part is required, true or
+	 * false, or null while that waits on a country.
+	 */
+	private function requirement(string $name, Address\Part $part): Constraint
+	{
+		$declared = $this->presenceOf($part);
+
+		return new Constraint(
+			$name,
+			function (Value $address) use ($part): ?bool {
+				if ($this->presenceOf($part, $address) !== Presence::Required) {
+					return null;
+				}
+
+				$value = $address->partNamed((string) $part->value);
+
+				// A part that was sent and holds nothing never reaches here — the value refuses
+				// it — so absent is the only way to fail, and `[]` is how an absent street
+				// spells it.
+				return $value !== null && $value !== [];
+			},
+			$declared === null ? null : $declared === Presence::Required,
+			$part,
+			function (Value $address) use ($part): ?bool {
+				$presence = $this->presenceOf($part, $address);
+
+				return $presence === null ? null : $presence === Presence::Required;
+			},
 		);
 	}
 
@@ -371,27 +559,6 @@ final readonly class Address extends AtomicField
 			: null;
 	}
 
-	/**
-	 * Whether the part is required, when that is knowable before a request.
-	 *
-	 * Takes the resolved rules rather than fetching them, because `defineConstraints()` has
-	 * already asked and every wither re-runs it.
-	 */
-	private function declaredRequirement(?Requirements $declared, string $part): ?bool
-	{
-		return $declared === null ? null : in_array($part, $declared->requiredParts, true);
-	}
-
-	/** @return Closure(Value): ?bool */
-	private function appliedRequirement(string $part): Closure
-	{
-		return function (Value $address) use ($part): ?bool {
-			$requirements = $this->rulesFor($address);
-
-			return $requirements === null ? null : in_array($part, $requirements->requiredParts, true);
-		};
-	}
-
 	// ── the checks ─────────────────────────────────────────────────────────────────────────
 
 	/** Whether a country was given at all. Everything else about an address depends on it. */
@@ -408,80 +575,6 @@ final readonly class Address extends AtomicField
 		}
 
 		return in_array($address->countryCode, $this->allowedCountries, true);
-	}
-
-	/**
-	 * Whether the part the submitted country asks for is there.
-	 *
-	 * Three answers, and the skip is the important one: a country that does not ask for a
-	 * postcode should leave `postalCodeRequired` unanswered rather than passing it, so a message
-	 * pack never has to explain a check that was never relevant.
-	 *
-	 * @return Closure(Value): ?bool
-	 */
-	private function requires(string $part): Closure
-	{
-		return function (Value $address) use ($part): ?bool {
-			$requirements = $this->rulesFor($address);
-
-			if ($requirements === null || !in_array($part, $requirements->requiredParts, true)) {
-				return null;
-			}
-
-			$value = $address->partNamed($part);
-
-			// A part that was sent and holds nothing never reaches here — the value refuses it —
-			// so absent is the only way to fail, and `[]` is how an absent street spells it.
-			return $value !== null && $value !== [];
-		};
-	}
-
-	/**
-	 * Whether the part the address carries is one this country's format has a place for.
-	 *
-	 * A state typed for a country with no states is a mistake worth reporting rather than data
-	 * to quietly ignore — ignoring it would mean accepting input this library cannot check, and
-	 * a form that hides an input when the country changes still posts whatever was in it.
-	 *
-	 * The mirror of {@see self::requires()}, and one per part rather than one for all of them,
-	 * because a failure has to name the part a form should mark. There is no `streetUsed`: all
-	 * 206 countries use a street.
-	 *
-	 * @return Closure(Value): ?bool
-	 */
-	private function uses(string $part): Closure
-	{
-		return function (Value $address) use ($part): ?bool {
-			$value = $address->partNamed($part);
-
-			// Nothing submitted, so nothing to judge. Skipped rather than passed: "you did not
-			// send one" is not a verdict on whether this country has one.
-			if ($value === null || $value === []) {
-				return null;
-			}
-
-			$requirements = $this->rulesFor($address);
-
-			return $requirements === null ? null : in_array($part, $requirements->usedParts, true);
-		};
-	}
-
-	/**
-	 * Whether the part is one the country has, when that is knowable before a request.
-	 */
-	private function declaredUse(?Requirements $declared, string $part): ?bool
-	{
-		return $declared === null ? null : in_array($part, $declared->usedParts, true);
-	}
-
-	/** @return Closure(Value): ?bool */
-	private function appliedUse(string $part): Closure
-	{
-		return function (Value $address) use ($part): ?bool {
-			$requirements = $this->rulesFor($address);
-
-			return $requirements === null ? null : in_array($part, $requirements->usedParts, true);
-		};
 	}
 
 	private function withinTheLineLimit(Value $address): ?bool

@@ -113,18 +113,65 @@ as optional here. `ignored` is never part of the definition. It is a fact about 
 
 ## Parts of a value
 
-A field with parts, such as an address, a phone number or an amount of money, has parts that are
-needed, wanted or not wanted too. Today those are decided for you:
+A value with parts, such as an address or a card, says the same three words of each part:
 
-- **Which parts an address uses**, and which it requires, come from the country's published
-  format. An Australian address uses `street`, `locality` (the suburb), `subdivision` and
-  `postal_code`, but not `dependent_locality`.
-- **`minPrecisionOf()`** lowers how far down that list a field insists on, and that is all an author
-  can change.
-- **A part the country does not use fails if sent** (`dependentLocalityUsed`), rather than being
-  ignored.
+| | If the part is given | If it is not |
+| --- | --- | --- |
+| **Required** | it is judged | the field fails on `<part>Required`, such as `postalCodeRequired` |
+| **Optional** | it is judged | nothing is said about it |
+| **Ignored** | it is thrown away before the value is read, and judged on nothing | nothing is said about it |
 
-So an Australian form cannot yet ask for a `dependent_locality`, for example to record a local
-government area such as Lake Macquarie. Nor can a rule require one part, make it optional or ignore
-it. Giving parts the same three words, with the country's format as the default, is planned. See
-[ROADMAP.md](ROADMAP.md#feature-releases).
+An ignored part is thrown away even if what was sent in it could not have been read, so a part
+nobody wanted can never make the value unreadable.
+
+### Where each part's presence comes from
+
+In order, the first that has something to say:
+
+1. **Whether the part is essential.** An address's country, a card's number and expiry, and
+   every part of an amount of money, a phone number and a file. The value is not that kind of
+   value without them, so they are always required, and nothing can say otherwise.
+2. **A rule**, for one request.
+3. **The author**, with `makePartRequired()`, `makePartOptional()` or `ignorePart()`.
+4. **The kind of value.** For an address, the country's own format: a part it requires is
+   required, a part it has a place for is optional, and a part it has no place for is ignored.
+   `minPrecisionOf()` makes a required part below the floor optional instead. For a card, the
+   name and the security code are optional.
+
+```php
+$home = $schema->createAddressField('home', ['AU', 'NZ']);
+
+$home->presenceOf(Address\Part::PostalCode, 'AU');        // Required
+$home->presenceOf(Address\Part::DependentLocality, 'AU'); // Ignored: Australia has no place for it
+$home->presenceOf(Address\Part::DependentLocality, 'NZ'); // Optional
+$home->presenceOf(Address\Part::DependentLocality);       // null: it depends on the country
+```
+
+### For one country
+
+What the author says holds for every country. To say something about one, write a rule on the
+address's own country. An Australian form recording a local government area such as Lake
+Macquarie, which Australia's postal format has nowhere to put:
+
+```php
+$schema->addRule(
+    $schema->when(ValueScope::of('home', Address\Part::Country))->equals('AU')
+        ->then($home->makePartOptional(Address\Part::DependentLocality)),
+);
+```
+
+Two rules that say something about different parts both apply.
+
+### In the resolution document
+
+Each entry for a field with parts says how present each part was on that request:
+
+```json
+"parts": {"street": "required", "dependent_locality": "optional", "locality": "required",
+          "subdivision": "ignored", "postal_code": "required", "country": "required"}
+```
+
+`null` means it depends on something nobody has given yet: an address's country, when the field
+allows more than one and none was picked. A form draws a box for each part that is required or
+optional, leaves out each that is ignored, and decides a `null` part for itself, for example by
+drawing it if any allowed country uses it.

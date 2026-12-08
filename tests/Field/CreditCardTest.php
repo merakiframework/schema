@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field;
 
 use Meraki\Schema\Definition;
+use Meraki\Schema\Exception\InvalidConfiguration;
 use Meraki\Schema\Field\CreditCard\Value;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\FieldTestCase;
@@ -97,6 +98,7 @@ final class CreditCardTest extends FieldTestCase
 			'expiryInFuture' => CreditCard\Part::Expiry,
 			'expiryWithinReach' => CreditCard\Part::Expiry,
 			'nameRequired' => CreditCard\Part::Name,
+			'securityCodeRequired' => CreditCard\Part::SecurityCode,
 			'securityCodeFormat' => CreditCard\Part::SecurityCode,
 		];
 
@@ -135,10 +137,10 @@ final class CreditCardTest extends FieldTestCase
 	{
 		// Which is where the per-part constraints earn their keep: something was entered, so the
 		// report says which halves are missing rather than rejecting the lot.
-		$result = $this->createField()->validate((object) self::card(without: 'name'));
+		$result = $this->createField()->validate((object) self::card(without: 'expiry'));
 
 		$this->assertShapePassed($result);
-		$this->assertConstraintValidationResultFailed('nameRequired', $result);
+		$this->assertConstraintValidationResultFailed('expiryRequired', $result);
 	}
 
 	#[Test]
@@ -160,7 +162,7 @@ final class CreditCardTest extends FieldTestCase
 		$this->assertTrue((new Value((object) self::card(['security_code' => '123'])))->isComplete());
 	}
 
-	// ── the three required parts ──────────────────────────────────────────────────────────
+	// ── the two parts a card cannot do without ──────────────────────────────────────────
 
 	#[Test]
 	#[DataProvider('requiredParts')]
@@ -180,17 +182,88 @@ final class CreditCardTest extends FieldTestCase
 		return [
 			'a number' => ['number', 'numberRequired'],
 			'an expiry' => ['expiry', 'expiryRequired'],
-			'a name' => ['name', 'nameRequired'],
 		];
 	}
 
 	#[Test]
-	public function the_security_code_is_the_one_optional_part(): void
+	public function the_name_and_the_security_code_are_optional_by_default(): void
 	{
-		$result = $this->createField()->validate((object) self::card());
+		// Plenty of flows never ask for either: a stored card being re-authorised, a terminal
+		// reading the chip, a processor that takes the name from the account.
+		$field = $this->createField();
+		$result = $field->validate((object) self::card(without: 'name'));
 
-		$this->assertConstraintValidationResultSkipped('securityCodeFormat', $result);
 		$this->assertFalse($result->anyFailed());
+		$this->assertConstraintValidationResultSkipped('nameRequired', $result);
+		$this->assertConstraintValidationResultSkipped('securityCodeRequired', $result);
+		$this->assertConstraintValidationResultSkipped('securityCodeFormat', $result);
+		$this->assertSame(Presence::Optional, $field->presenceOf(CreditCard\Part::Name));
+		$this->assertSame(Presence::Optional, $field->presenceOf(CreditCard\Part::SecurityCode));
+		$this->assertCount(0, $field->partPresence);
+	}
+
+	#[Test]
+	public function the_number_and_the_expiry_are_always_required(): void
+	{
+		$this->assertSame(Presence::Required, $this->createField()->presenceOf(CreditCard\Part::Number));
+		$this->assertSame(Presence::Required, $this->createField()->presenceOf(CreditCard\Part::Expiry));
+	}
+
+	/** @return array<string, array{string, CreditCard\Part}> */
+	public static function essentialParts(): array
+	{
+		$cases = [];
+
+		foreach (['makePartRequired', 'makePartOptional', 'ignorePart'] as $wither) {
+			foreach ([CreditCard\Part::Number, CreditCard\Part::Expiry] as $part) {
+				$cases["{$wither} {$part->value}"] = [$wither, $part];
+			}
+		}
+
+		return $cases;
+	}
+
+	#[Test]
+	#[DataProvider('essentialParts')]
+	public function the_number_and_the_expiry_are_not_the_authors_to_change(string $wither, CreditCard\Part $part): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+
+		$this->createField()->{$wither}($part);
+	}
+
+	#[Test]
+	public function a_name_may_be_required(): void
+	{
+		$field = $this->createField()->makePartRequired(CreditCard\Part::Name);
+
+		$this->assertSame(Presence::Required, $field->presenceOf(CreditCard\Part::Name));
+		$this->assertConstraintValidationResultFailed('nameRequired', $field->validate((object) self::card(without: 'name')));
+		$this->assertTrue($field->constraints->named('nameRequired')->bound);
+		$this->assertFalse($this->createField()->constraints->named('nameRequired')->bound);
+	}
+
+	#[Test]
+	public function a_security_code_may_be_required(): void
+	{
+		$field = $this->createField()->makePartRequired(CreditCard\Part::SecurityCode);
+		$failed = $field->validate((object) self::card())->forConstraint('securityCodeRequired');
+
+		$this->assertTrue($failed->failed());
+		$this->assertSame(CreditCard\Part::SecurityCode, $failed->part);
+		$this->assertFalse($field->validate((object) self::card(['security_code' => '123']))->anyFailed());
+	}
+
+	#[Test]
+	public function an_ignored_part_is_discarded_and_judged_on_nothing(): void
+	{
+		$field = $this->createField()->ignorePart(CreditCard\Part::SecurityCode)->ignorePart(CreditCard\Part::Name);
+		$result = $field->validate((object) self::card(['security_code' => '1', 'name' => '   ']));
+
+		$this->assertFalse($result->anyFailed());
+		$this->assertNull($result->value->securityCode);
+		$this->assertNull($result->value->name);
+		$this->assertConstraintValidationResultSkipped('securityCodeFormat', $result);
 	}
 
 	#[Test]

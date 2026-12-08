@@ -268,6 +268,11 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	 * `ignored` says a rule took the field out of this request, so a form leaves it out without
 	 * re-running the rules. Such a field is judged on nothing, so it never fails.
 	 *
+	 * A field whose value has parts says how present each one is under `parts`, so a form draws a
+	 * box for every part it wants and none for a part it would throw away, without knowing any
+	 * country's format. Null is a part whose presence waits on something not yet given — an
+	 * address's country.
+	 *
 	 * A field with more to say adds to this rather than replacing it — a collection writes its rows
 	 * under `items`, a password the tier its secret reached under `strength` — so every entry has
 	 * these keys whatever field it is for.
@@ -287,7 +292,48 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 			'messages' => $this->messages,
 			'alteredByRule' => $this->wasAlteredByRule(),
 			'ignored' => $this->wasIgnored(),
+			...$this->partsEntry(),
 		];
+	}
+
+	/**
+	 * How present the part is on this request: required, optional or ignored, or null while that
+	 * waits on something not yet given — an address's country.
+	 *
+	 * An essential part is always required. Otherwise a field that says how present its parts are
+	 * ({@see Field\HasPartPresence}) answers for the value it made of this request, and a field
+	 * that does not is not asked: every part of every value this library defines is one or the
+	 * other.
+	 */
+	public function presenceOf(Field\Part $part): ?Field\Presence
+	{
+		if ($part->isEssential()) {
+			return Field\Presence::Required;
+		}
+
+		$value = $this->value instanceof Field\ParsedValue ? $this->value : null;
+
+		return $this->field instanceof Field\HasPartPresence ? $this->field->presenceOf($part, $value) : null;
+	}
+
+	/**
+	 * @return array{parts?: object}
+	 */
+	private function partsEntry(): array
+	{
+		$parts = Field\ValueClass::partsOf($this->field);
+
+		if ($parts === []) {
+			return [];
+		}
+
+		$presence = [];
+
+		foreach ($parts as $part) {
+			$presence[(string) $part->value] = $this->presenceOf($part)?->value;
+		}
+
+		return ['parts' => (object) $presence];
 	}
 
 	/**

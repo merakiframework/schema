@@ -21,4 +21,13 @@ enum Part: string implements Field\Part
 	{
 		return false;
 	}
+
+	/**
+	 * The number and the expiry, which are what a processor charges. The name and the security
+	 * code are the field's to ask for or not, since plenty of flows ask for neither.
+	 */
+	public function isEssential(): bool
+	{
+		return $this === self::Number || $this === self::Expiry;
+	}
 }

@@ -93,9 +93,10 @@ final class ConstraintNameTest extends TestCase
 				'countryRequired',
 				'allowedCountries',
 				'streetRequired', 'streetLineLimit', 'streetVisitable',
-				'localityRequired', 'localityUsed', 'dependentLocalityUsed',
-				'subdivisionRequired', 'subdivisionUsed', 'knownSubdivision',
-				'postalCodeRequired', 'postalCodeUsed', 'postalCodeFormat',
+				'dependentLocalityRequired',
+				'localityRequired',
+				'subdivisionRequired', 'knownSubdivision',
+				'postalCodeRequired', 'postalCodeFormat',
 			],
 			// `numberRequired` and `expiryRequired` name a part that was not sent, so a form can
 			// mark the box. There is no `expiryFormat` beside them: an expiry that *was* sent and
@@ -104,7 +105,7 @@ final class ConstraintNameTest extends TestCase
 				'numberRequired', 'expiryRequired', 'nameRequired',
 				'numberFormat', 'numberChecksum',
 				'expiryInFuture', 'expiryWithinReach',
-				'securityCodeFormat',
+				'securityCodeRequired', 'securityCodeFormat',
 			],
 
 			// A collection bounds the list and refuses repeats; each item is checked against the

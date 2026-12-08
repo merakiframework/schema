@@ -16,9 +16,9 @@ use SensitiveParameter;
 /**
  * One payment card, held whole.
  *
- * Every part is nullable, and that is not laxity: a card needs a number, an expiry and a name, and
- * reporting *which* of them is missing is more use than refusing to build the object at all. The
- * field's constraints say what is required; this says what arrived.
+ * Every part is nullable, and that is not laxity: a card needs a number and an expiry, and often a
+ * name, and reporting *which* of them is missing is more use than refusing to build the object at
+ * all. The field says what is required; this says what arrived.
  *
  * ### Two things this deliberately does not do
  *
@@ -204,11 +204,11 @@ final readonly class Value implements ParsedValue, HasParts
 	}
 
 	/**
-	 * Whether this holds enough to be a card at all: a number, an expiry and a name. The security
-	 * code is the one part a card can do without — plenty of flows never ask for one.
+	 * Whether this holds a number, an expiry and a name: everything printed on the front of a
+	 * card. The security code is left out because plenty of flows never ask for one.
 	 *
-	 * Which is why an empty card is *invalid* rather than absent: submitting a card means
-	 * submitting those three.
+	 * A fact about this card, not about what a field asks for: whether a name is required is the
+	 * field's to say, and by default it is not.
 	 */
 	public function isComplete(): bool
 	{

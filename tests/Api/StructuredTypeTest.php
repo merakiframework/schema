@@ -410,6 +410,39 @@ final class StructuredTypeTest extends TestCase
 	}
 
 	/**
+	 * A part without which the value is not that kind of value at all. Its presence is not the
+	 * author's to change, so it is always required: an address with no country describes no
+	 * place, and an amount with no currency is a number.
+	 */
+	#[Test]
+	public function the_essential_parts_are_the_ones_nothing_can_be_judged_without(): void
+	{
+		$essential = [];
+
+		foreach ([Field\Address\Part::class, Field\Money\Part::class, Field\PhoneNumber\Part::class, Field\CreditCard\Part::class, Field\File\Part::class] as $enum) {
+			foreach ($enum::cases() as $part) {
+				if (!$part->isEssential()) {
+					$essential[] = $part;
+				}
+			}
+		}
+
+		// Listed the other way round, because the exceptions are the short list.
+		$this->assertSame(
+			[
+				Field\Address\Part::Street,
+				Field\Address\Part::DependentLocality,
+				Field\Address\Part::Locality,
+				Field\Address\Part::Subdivision,
+				Field\Address\Part::PostalCode,
+				Field\CreditCard\Part::Name,
+				Field\CreditCard\Part::SecurityCode,
+			],
+			$essential,
+		);
+	}
+
+	/**
 	 * And the other half of the same rule: a field submitted as one string has no parts.
 	 *
 	 * `EmailAddress` reported `local_part, domain` and took `kim@example.test` — one box. Both

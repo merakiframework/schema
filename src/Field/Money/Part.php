@@ -19,4 +19,12 @@ enum Part: string implements Field\Part
 	{
 		return false;
 	}
+
+	/**
+	 * Both: an amount means nothing without its currency, and a currency alone is not an amount.
+	 */
+	public function isEssential(): bool
+	{
+		return true;
+	}
 }

@@ -262,13 +262,18 @@ Worth knowing before you reach for the wrong part. `locality` is the place the p
 'locality'    => 'Cardiff',      // the suburb IS the locality
 'subdivision' => 'AU-NSW',
 'postal_code' => '2285',
-// dependent_locality is absent, and submitting one fails `dependentLocalityUsed`
+// dependent_locality is absent; one submitted is ignored, thrown away unjudged
 ```
 
 Newcastle — the city Cardiff sits in — is not part of an Australian address at all. The trap is
 that "suburb" *sounds* subordinate, so it reads as though Newcastle should be the locality and
 Cardiff the dependent one. Ireland is a real use: `locality` is the post town,
 `dependent_locality` the townland.
+
+To record something Australia's format has no place for, such as the local government area,
+ask for the part yourself: `makePartOptional(Address\Part::DependentLocality)`, or the same in a
+rule on the address's country when only Australians should be asked. See
+[REQUIRED-OPTIONAL-IGNORED.md](REQUIRED-OPTIONAL-IGNORED.md#parts-of-a-value).
 
 A structured value arrives as **one record**, not as separate fields, and its failures say which
 part they concern:
