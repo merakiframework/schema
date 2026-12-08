@@ -459,10 +459,29 @@ about a domain was always written as `matches('/@example\.test$/')` rather than 
 
 E.164 was never submitted either. `#/fields/phone/value/e164` stops resolving and
 `Value::toE164()` is where it lives; in exchange, `#/fields/phone/value/number` now resolves and
-`forPart('number')` no longer raises on the one part a form definitely renders.
+`forPart(PhoneNumber\Part::Number)` no longer raises on the one part a form definitely renders.
 
 `Api\StructuredTypeTest` holds the rule both ways, so the next value that reports a derived
 reading fails there rather than in a port.
+
+### A part is named by its case
+
+Each value with parts names them with one string-backed enum: `Address\Part`, `Money\Part`,
+`PhoneNumber\Part`, `CreditCard\Part` and `File\Part`. Code that named a part with a string names it
+with the case, so an IDE completes it and a misspelling does not compile. The case's value is the old
+string, so submitted records, documents and language packs do not change.
+
+| Was | Is |
+| --- | --- |
+| `ValueScope::of('billing', 'country')`, `PartScope::of('billing', 'country')` | `ValueScope::of('billing', Address\Part::Country)`, likewise `PartScope::of()` |
+| `$constraint->part === 'postal_code'` | `$constraint->part === Address\Part::PostalCode` |
+| `$messages->forPart('postal_code')` | `$messages->forPart(Address\Part::PostalCode)` |
+| `$messages->parts` lists names | it lists cases; `$part->value` is the name |
+| `HasParts::partNames()`, `HasParts::listParts()` | `HasParts::partType()` returns the enum; `Part::names()` and `$part->isList()` |
+| `canonicalPartValue(string $part, …)` | `canonicalPartValue(Field\Part $part, …)` |
+
+A path still names a part as text, `Scope::parse('#/fields/billing/value/country')`, because that is
+how a document stores a rule. A misspelt one is refused where the rule is added, as before.
 
 ### Rules
 

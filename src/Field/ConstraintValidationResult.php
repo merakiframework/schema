@@ -27,7 +27,8 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 {
 	/**
 	 * @param string $name what was checked, e.g. `minLength`
-	 * @param string|null $part the part of a structured value this concerns, e.g. `postalCode`;
+	 * @param Part|null $part the part of a structured value this concerns, e.g.
+	 *        `Address\Part::PostalCode`;
 	 *        null when it concerns the whole value
 	 * @param string|int|float|bool|list<string|int>|null $bound the limit that applied, ready to
 	 *        put in a message; null when there is nothing to interpolate
@@ -35,7 +36,7 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 	public function __construct(
 		public readonly ValidationStatus $status,
 		public readonly string $name,
-		public readonly ?string $part = null,
+		public readonly ?Part $part = null,
 		public readonly string|int|float|bool|array|null $bound = null,
 	) {
 	}
@@ -45,7 +46,7 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 	 */
 	public static function pass(
 		string $name,
-		?string $part = null,
+		?Part $part = null,
 		string|int|float|bool|array|null $bound = null,
 	): self {
 		return new self(ValidationStatus::Passed, $name, $part, $bound);
@@ -56,7 +57,7 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 	 */
 	public static function fail(
 		string $name,
-		?string $part = null,
+		?Part $part = null,
 		string|int|float|bool|array|null $bound = null,
 	): self {
 		return new self(ValidationStatus::Failed, $name, $part, $bound);
@@ -67,7 +68,7 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 	 */
 	public static function skip(
 		string $name,
-		?string $part = null,
+		?Part $part = null,
 		string|int|float|bool|array|null $bound = null,
 	): self {
 		return new self(ValidationStatus::Skipped, $name, $part, $bound);
@@ -80,7 +81,7 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 	 */
 	public static function pending(
 		string $name,
-		?string $part = null,
+		?Part $part = null,
 		string|int|float|bool|array|null $bound = null,
 	): self {
 		return new self(ValidationStatus::Pending, $name, $part, $bound);
@@ -100,7 +101,7 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 		$written = ['name' => $this->name, 'status' => Json\Encode::status($this->status)];
 
 		if ($this->part !== null) {
-			$written['part'] = $this->part;
+			$written['part'] = (string) $this->part->value;
 		}
 
 		if ($this->bound !== null) {

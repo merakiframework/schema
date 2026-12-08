@@ -101,7 +101,7 @@ foreach (['en', 'en-AU', 'de-AT'] as $locale) {
 			}
 
 			foreach ($messages->parts as $part) {
-				printf('  %-10s %-20s %s%s', $field->field->name, $part, $messages->forPart($part)->first, PHP_EOL);
+				printf('  %-10s %-20s %s%s', $field->field->name, $part->value, $messages->forPart($part)->first, PHP_EOL);
 			}
 
 			continue;

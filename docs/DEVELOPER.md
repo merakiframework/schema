@@ -330,10 +330,10 @@ reported.
 
 ### 6. A value reports the parts it is **submitted with**
 
-If `partNames()` lists it, something can send it. A derived reading — E.164 for a phone number,
+If its `Part` enum has a case for it, something can send it. A derived reading — E.164 for a phone number,
 the whole string for an email — is a method on the value, not a part.
 
-*Why:* a port builds its inputs from the part names. A part nothing can submit is a box that
+*Why:* a port builds its inputs from the cases' values. A part nothing can submit is a box that
 cannot be drawn and a scope that resolves against nothing.
 
 *Caught by:* `Api\StructuredTypeTest`.

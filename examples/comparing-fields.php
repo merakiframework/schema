@@ -5,6 +5,8 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use Meraki\Schema\Definition;
 use Meraki\Schema\Exception\InvalidRule;
+use Meraki\Schema\Field\Address;
+use Meraki\Schema\Scope;
 use Meraki\Schema\ValueScope;
 
 // A rule can compare two *fields*, not just a field and a constant — and it can compare one
@@ -32,8 +34,8 @@ $schema->addRule(
 
 // The weaker and more useful one: shipping somewhere else is fine, another country is paperwork.
 $schema->addRule(
-	$schema->when(ValueScope::of('shipping', 'country'))
-		->notEquals(ValueScope::of('billing', 'country'))
+	$schema->when(ValueScope::of('shipping', Address\Part::Country))
+		->notEquals(ValueScope::of('billing', Address\Part::Country))
 		->then($schema->fields->getByName('customs_declaration')->makeRequired()),
 );
 
@@ -78,9 +80,11 @@ $report($schema, 'a different country', $rockhampton, $auckland);
 // comparison is between two values, and two values that are not alike answer false.
 echo PHP_EOL . 'A part is checked when the rule is written, not when it fires:' . PHP_EOL;
 
+// In code a part is a case, so it cannot be misspelt. A path names it as text — it is how a
+// document stores a rule — so a misspelt one is refused here instead.
 try {
 	$schema->addRule(
-		$schema->when(ValueScope::of('billing', 'ctry'))->equals('AU')->then($schema->fields->getByName('same_address')->makeRequired()),
+		$schema->when(Scope::parse('#/fields/billing/value/ctry'))->equals('AU')->then($schema->fields->getByName('same_address')->makeRequired()),
 	);
 } catch (InvalidRule $e) {
 	echo '  ' . $e->getMessage() . PHP_EOL;
@@ -90,7 +94,7 @@ try {
 // for part of it is a mistake rather than an empty answer.
 try {
 	$schema->addRule(
-		$schema->when(ValueScope::of('same_address', 'country'))->equals('AU')->then($schema->fields->getByName('billing')->makeRequired()),
+		$schema->when(ValueScope::of('same_address', Address\Part::Country))->equals('AU')->then($schema->fields->getByName('billing')->makeRequired()),
 	);
 } catch (InvalidRule $e) {
 	echo '  ' . $e->getMessage() . PHP_EOL;

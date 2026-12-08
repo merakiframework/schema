@@ -8,6 +8,7 @@ use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Field\HasParts;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
+use Meraki\Schema\Field\Part as FieldPart;
 
 /**
  * One uploaded file, as the client described it.
@@ -59,16 +60,16 @@ final readonly class Value implements ParsedValue, HasParts
 	public function __construct(object $file)
 	{
 		$parts = get_object_vars($file);
-		$unknown = array_diff(array_keys($parts), self::partNames());
+		$unknown = array_diff(array_keys($parts), Part::names());
 
 		// Raised, not reported. A port handing over `$_FILES['cv']` whole, or sending
 		// `filename`, is a port writing to the wrong contract rather than a submitter getting
 		// something wrong — see {@see BrokenInputContract}.
 		if ($unknown !== []) {
-			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), self::partNames());
+			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), Part::names());
 		}
 
-		foreach (self::partNames() as $key) {
+		foreach (Part::names() as $key) {
 			// array_key_exists rather than isset: a null here is a malformed upload, and saying
 			// so is more useful than reporting the key as absent.
 			if (!array_key_exists($key, $parts)) {
@@ -124,15 +125,10 @@ final readonly class Value implements ParsedValue, HasParts
 			&& $this->size === $other->size;
 	}
 
-	/**
-	 * `type` is the MIME the *client* claimed, not a verified one — see this class's own
-	 * warning. A rule reading it is reading an assertion by whoever uploaded the file.
-	 *
-	 * @return list<string>
-	 */
-	public static function partNames(): array
+	/** @return class-string<Part> */
+	public static function partType(): string
 	{
-		return ['name', 'type', 'size'];
+		return Part::class;
 	}
 
 	/**
@@ -152,14 +148,8 @@ final readonly class Value implements ParsedValue, HasParts
 	 * with. {@see \Meraki\Schema\Field\Address\Value::canonicalPartValue()} is the one that
 	 * has work to do.
 	 */
-	public function canonicalPartValue(string $part, mixed $expected): mixed
+	public function canonicalPartValue(FieldPart $part, mixed $expected): mixed
 	{
 		return $expected;
-	}
-
-	/** Every part here is one string. @see HasParts::listParts() */
-	public static function listParts(): array
-	{
-		return [];
 	}
 }

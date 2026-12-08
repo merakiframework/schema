@@ -201,7 +201,7 @@ final class StructuredTypeTest extends TestCase
 		$failed = $address->validate(self::area())->forConstraint('streetRequired');
 
 		$this->assertTrue($failed->failed());
-		$this->assertSame('street', $failed->part);
+		$this->assertSame(Field\Address\Part::Street, $failed->part);
 	}
 
 	#[Test]
@@ -294,7 +294,7 @@ final class StructuredTypeTest extends TestCase
 		// box somebody fills in rather than one the port supplies.
 		$this->assertTrue($resolved->shape->passed());
 		$this->assertTrue($resolved->forConstraint('countryRequired')->failed());
-		$this->assertSame('country', $resolved->forConstraint('countryRequired')->part);
+		$this->assertSame(Field\Address\Part::Country, $resolved->forConstraint('countryRequired')->part);
 
 		// Everything read from a country's own format has nothing to read, so it skips rather
 		// than guessing — one mistake, one message.
@@ -358,6 +358,55 @@ final class StructuredTypeTest extends TestCase
 			'type' => 'application/pdf',
 			'size' => 1024,
 		]];
+	}
+
+	/**
+	 * A value's parts are the cases of one enum, so code names a part with a case — which an IDE
+	 * completes and PHPStan checks — and the case's value is the key a record is submitted with.
+	 *
+	 * They used to be strings returned by two static methods, so `PartScope::of('billing', 'ctry')`
+	 * was only refused once the rule reached a schema, and a constraint reported its part as a
+	 * string nothing could check against.
+	 *
+	 * @param class-string<Field\Part> $enum
+	 */
+	#[Test]
+	#[DataProvider('partEnums')]
+	public function a_value_names_its_parts_with_the_cases_of_one_enum(Field $field, string $enum): void
+	{
+		$this->assertSame($enum, Field\ValueClass::partTypeOf($field));
+		$this->assertSame(
+			array_map(static fn(Field\Part $part): string => (string) $part->value, $enum::cases()),
+			Field\ValueClass::partNamesOf($field),
+		);
+	}
+
+	/** @return iterable<string, array{Field, class-string<Field\Part>}> */
+	public static function partEnums(): iterable
+	{
+		foreach (self::recordPayloads() as $kind => [$field]) {
+			yield $kind => [$field, 'Meraki\\Schema\\Field\\' . $kind . '\\Part'];
+		}
+	}
+
+	/**
+	 * An address's street is up to three lines, and it is the only part anywhere that holds a list.
+	 * The case says so, so a rule asking `isAtLeast()` of it is refused where it is written.
+	 */
+	#[Test]
+	public function only_an_address_street_holds_a_list(): void
+	{
+		$lists = [];
+
+		foreach ([Field\Address\Part::class, Field\Money\Part::class, Field\PhoneNumber\Part::class, Field\CreditCard\Part::class, Field\File\Part::class] as $enum) {
+			foreach ($enum::cases() as $part) {
+				if ($part->isList()) {
+					$lists[] = $part;
+				}
+			}
+		}
+
+		$this->assertSame([Field\Address\Part::Street], $lists);
 	}
 
 	/**

@@ -94,19 +94,19 @@ final class AddressTest extends FieldTestCase
 	public function every_constraint_names_the_part_it_is_about(): void
 	{
 		$expected = [
-			'allowedCountries' => 'country',
-			'streetRequired' => 'street',
-			'streetLineLimit' => 'street',
-			'streetVisitable' => 'street',
-			'localityRequired' => 'locality',
-			'localityUsed' => 'locality',
-			'dependentLocalityUsed' => 'dependent_locality',
-			'subdivisionRequired' => 'subdivision',
-			'subdivisionUsed' => 'subdivision',
-			'knownSubdivision' => 'subdivision',
-			'postalCodeRequired' => 'postal_code',
-			'postalCodeUsed' => 'postal_code',
-			'postalCodeFormat' => 'postal_code',
+			'allowedCountries' => Address\Part::Country,
+			'streetRequired' => Address\Part::Street,
+			'streetLineLimit' => Address\Part::Street,
+			'streetVisitable' => Address\Part::Street,
+			'localityRequired' => Address\Part::Locality,
+			'localityUsed' => Address\Part::Locality,
+			'dependentLocalityUsed' => Address\Part::DependentLocality,
+			'subdivisionRequired' => Address\Part::Subdivision,
+			'subdivisionUsed' => Address\Part::Subdivision,
+			'knownSubdivision' => Address\Part::Subdivision,
+			'postalCodeRequired' => Address\Part::PostalCode,
+			'postalCodeUsed' => Address\Part::PostalCode,
+			'postalCodeFormat' => Address\Part::PostalCode,
 		];
 
 		$result = $this->australian()->validate(self::au());
@@ -327,7 +327,7 @@ final class AddressTest extends FieldTestCase
 		$failed = $this->australian()->validate(self::au([], 'street'))->forConstraint('streetRequired');
 
 		$this->assertTrue($failed->failed());
-		$this->assertSame('street', $failed->part);
+		$this->assertSame(Address\Part::Street, $failed->part);
 	}
 
 	#[Test]
@@ -517,7 +517,7 @@ final class AddressTest extends FieldTestCase
 
 		// The whole point: a form knows which input to mark.
 		$this->assertSame(
-			['subdivisionUsed' => 'subdivision', 'dependentLocalityUsed' => 'dependent_locality', 'localityUsed' => 'locality', 'postalCodeUsed' => 'postal_code'][$constraint],
+			['subdivisionUsed' => Address\Part::Subdivision, 'dependentLocalityUsed' => Address\Part::DependentLocality, 'localityUsed' => Address\Part::Locality, 'postalCodeUsed' => Address\Part::PostalCode][$constraint],
 			$failed->part,
 		);
 	}
@@ -657,7 +657,7 @@ final class AddressTest extends FieldTestCase
 		$failed = $this->australian()->validate(self::au(['postal_code' => '99']))->forConstraint('postalCodeFormat');
 
 		$this->assertTrue($failed->failed());
-		$this->assertSame('postal_code', $failed->part);
+		$this->assertSame(Address\Part::PostalCode, $failed->part);
 		$this->assertSame('\d{4}', $failed->bound);
 	}
 

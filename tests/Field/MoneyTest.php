@@ -121,12 +121,12 @@ final class MoneyTest extends FieldTestCase
 	public function each_constraint_names_the_half_it_is_about(): void
 	{
 		$expected = [
-			'currencyRequired' => 'currency',
-			'amountRequired' => 'amount',
-			'allowedCurrencies' => 'currency',
-			'minAmount' => 'amount',
-			'maxAmount' => 'amount',
-			'scale' => 'amount',
+			'currencyRequired' => Money\Part::Currency,
+			'amountRequired' => Money\Part::Amount,
+			'allowedCurrencies' => Money\Part::Currency,
+			'minAmount' => Money\Part::Amount,
+			'maxAmount' => Money\Part::Amount,
+			'scale' => Money\Part::Amount,
 		];
 
 		foreach ($this->createField()->constraints as $constraint) {

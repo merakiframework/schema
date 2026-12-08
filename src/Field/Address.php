@@ -254,83 +254,83 @@ final readonly class Address extends AtomicField
 		return new Constraint\Set(
 			// First, because everything below it is read from the country's own published
 			// format: without one, each of them skips rather than guessing.
-			new Constraint('countryRequired', $this->namesACountry(...), true, 'country'),
-			new Constraint('allowedCountries', $this->isAnAllowedCountry(...), $this->allowedCountries, 'country'),
+			new Constraint('countryRequired', $this->namesACountry(...), true, Address\Part::Country),
+			new Constraint('allowedCountries', $this->isAnAllowedCountry(...), $this->allowedCountries, Address\Part::Country),
 
 			new Constraint(
 				'streetRequired',
 				$this->requires('street'),
 				$this->declaredRequirement($declared, 'street'),
-				'street',
+				Address\Part::Street,
 				$this->appliedRequirement('street'),
 			),
 			new Constraint(
 				'streetLineLimit',
 				$this->withinTheLineLimit(...),
 				$declared === null ? Requirements::genericStreetLineLimit() : $declared->streetLineLimit,
-				'street',
+				Address\Part::Street,
 				fn(Value $address): ?int => $this->rulesFor($address)?->streetLineLimit,
 			),
 			// No bound: "this must be somewhere you can go" has nothing to interpolate.
-			new Constraint('streetVisitable', $this->isVisitable(...), null, 'street'),
+			new Constraint('streetVisitable', $this->isVisitable(...), null, Address\Part::Street),
 			new Constraint(
 				'localityRequired',
 				$this->requires('locality'),
 				$this->declaredRequirement($declared, 'locality'),
-				'locality',
+				Address\Part::Locality,
 				$this->appliedRequirement('locality'),
 			),
 			new Constraint(
 				'localityUsed',
 				$this->uses('locality'),
 				$this->declaredUse($declared, 'locality'),
-				'locality',
+				Address\Part::Locality,
 				$this->appliedUse('locality'),
 			),
 			new Constraint(
 				'dependentLocalityUsed',
 				$this->uses('dependent_locality'),
 				$this->declaredUse($declared, 'dependent_locality'),
-				'dependent_locality',
+				Address\Part::DependentLocality,
 				$this->appliedUse('dependent_locality'),
 			),
 			new Constraint(
 				'subdivisionRequired',
 				$this->requires('subdivision'),
 				$this->declaredRequirement($declared, 'subdivision'),
-				'subdivision',
+				Address\Part::Subdivision,
 				$this->appliedRequirement('subdivision'),
 			),
 			new Constraint(
 				'subdivisionUsed',
 				$this->uses('subdivision'),
 				$this->declaredUse($declared, 'subdivision'),
-				'subdivision',
+				Address\Part::Subdivision,
 				$this->appliedUse('subdivision'),
 			),
 			// No bound: a country's subdivision list runs to sixty-odd entries for the United
 			// States, which no message wants interpolated into it. A port that wants the list
 			// reads it off `requirementsFor()`, which is where it lives.
-			new Constraint('knownSubdivision', $this->isAKnownSubdivision(...), null, 'subdivision'),
+			new Constraint('knownSubdivision', $this->isAKnownSubdivision(...), null, Address\Part::Subdivision),
 			new Constraint(
 				'postalCodeRequired',
 				$this->requires('postal_code'),
 				$this->declaredRequirement($declared, 'postal_code'),
-				'postal_code',
+				Address\Part::PostalCode,
 				$this->appliedRequirement('postal_code'),
 			),
 			new Constraint(
 				'postalCodeUsed',
 				$this->uses('postal_code'),
 				$this->declaredUse($declared, 'postal_code'),
-				'postal_code',
+				Address\Part::PostalCode,
 				$this->appliedUse('postal_code'),
 			),
 			new Constraint(
 				'postalCodeFormat',
 				$this->matchesPostalCodeFormat(...),
 				$declared?->postalCodeFormat,
-				'postal_code',
+				Address\Part::PostalCode,
 				fn(Value $address): ?string => $this->rulesFor($address)?->postalCodeFormatFor($address->subdivision),
 			),
 		);

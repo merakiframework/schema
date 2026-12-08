@@ -27,8 +27,8 @@ final readonly class Constraint
 	 * @param Closure(mixed): (bool|null) $check true passes, false fails, null skips
 	 * @param string|int|float|bool|list<string|int>|null $bound the limit that applies, ready for
 	 *        a message; null when there is nothing to interpolate, as for a PO-box check
-	 * @param string|null $part the part of a structured value this concerns, e.g. `postalCode`;
-	 *        null when it concerns the whole value
+	 * @param Part|null $part the part of a structured value this concerns, e.g.
+	 *        `Address\Part::PostalCode`; null when it concerns the whole value
 	 * @param Closure(mixed): (string|int|float|bool|list<string|int>|null)|null $boundFor the bound
 	 *        that applies to a *particular* value, for a limit that only exists once you know what
 	 *        was submitted
@@ -37,7 +37,7 @@ final readonly class Constraint
 		public string $name,
 		public Closure $check,
 		public string|int|float|bool|array|null $bound = null,
-		public ?string $part = null,
+		public ?Part $part = null,
 		public ?Closure $boundFor = null,
 		/**
 		 * Whether the answer depends on *when* it is asked.
@@ -58,9 +58,6 @@ final readonly class Constraint
 			throw InvalidConstraint::mustBeNamed();
 		}
 
-		if ($part === '') {
-			throw InvalidConstraint::partCannotBeEmpty();
-		}
 	}
 
 	/**

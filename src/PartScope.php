@@ -32,18 +32,43 @@ use Meraki\Schema\Exception\InvalidScope;
  */
 final readonly class PartScope extends Scope
 {
-	public function __construct(FieldName|Scope\Locator $in, public string $part)
+	/** The part's name as a path holds it — `postal_code` — which is the case's value. */
+	public string $part;
+
+	private function __construct(FieldName|Scope\Locator $in, string $part)
 	{
 		if ($part === '') {
 			throw InvalidScope::partIsMissing();
 		}
 
+		$this->part = $part;
+
 		parent::__construct($in);
 	}
 
-	public static function of(FieldName|string $field, string $part): self
+	/**
+	 * One part of a field's value, named by its case so it cannot be misspelt.
+	 *
+	 *     PartScope::of('billing', Address\Part::Country)   // #/fields/billing/value/country
+	 */
+	public static function of(FieldName|string $field, Field\Part $part): self
 	{
-		return new self($field instanceof FieldName ? $field : new FieldName($field), $part);
+		return new self($field instanceof FieldName ? $field : new FieldName($field), (string) $part->value);
+	}
+
+	/**
+	 * A part named as text, the way a path holds it.
+	 *
+	 * Only {@see Scope::parse()} needs this: a path read from a document names its part as text and
+	 * cannot know which field's enum it belongs to. The name is checked against the field's parts
+	 * where the rule is added, so a misspelt one is still refused before any request. In code,
+	 * use {@see self::of()}.
+	 *
+	 * @internal
+	 */
+	public static function named(FieldName|Scope\Locator $in, string $part): self
+	{
+		return new self($in, $part);
 	}
 
 	public function __toString(): string

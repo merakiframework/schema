@@ -21,11 +21,6 @@ final class InvalidConstraint extends InvalidArgumentException implements Except
 		return new self('A constraint must be named.');
 	}
 
-	public static function partCannotBeEmpty(): self
-	{
-		return new self('A constraint\'s part cannot be empty; use null for the whole value.');
-	}
-
 	public static function nameIsUsedTwice(string $name): self
 	{
 		return new self(sprintf(

@@ -112,7 +112,7 @@ final class Vocabulary
 		foreach (self::fields() as $kind => $field) {
 			foreach ($field->constraints as $constraint) {
 				if ($constraint->part !== null) {
-					$parts[$kind][$constraint->name] = $constraint->part;
+					$parts[$kind][$constraint->name] = (string) $constraint->part->value;
 				}
 			}
 		}

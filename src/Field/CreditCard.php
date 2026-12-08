@@ -198,11 +198,11 @@ final readonly class CreditCard extends AtomicField
 			// A part that was not sent is named, so a form marks the box. A part that was sent
 			// and cannot be read is a shape failure instead, as a bad amount is on Money — the
 			// value refuses it, and there is no half-readable card to report against.
-			new Constraint('numberRequired', $this->hasA('number'), true, 'number'),
-			new Constraint('expiryRequired', $this->hasA('expiry'), true, 'expiry'),
-			new Constraint('nameRequired', $this->hasA('name'), true, 'name'),
-			new Constraint('numberFormat', $this->hasAWellFormedNumber(...), null, 'number'),
-			new Constraint('numberChecksum', $this->passesLuhn(...), null, 'number'),
+			new Constraint('numberRequired', $this->hasA('number'), true, CreditCard\Part::Number),
+			new Constraint('expiryRequired', $this->hasA('expiry'), true, CreditCard\Part::Expiry),
+			new Constraint('nameRequired', $this->hasA('name'), true, CreditCard\Part::Name),
+			new Constraint('numberFormat', $this->hasAWellFormedNumber(...), null, CreditCard\Part::Number),
+			new Constraint('numberChecksum', $this->passesLuhn(...), null, CreditCard\Part::Number),
 			// The bound is the instant it was judged against, so a message can say what "expired"
 			// was measured from rather than only that it was. Per request, because that is what a
 			// clock means.
@@ -210,7 +210,7 @@ final readonly class CreditCard extends AtomicField
 				'expiryInFuture',
 				$this->hasNotExpired(...),
 				null,
-				'expiry',
+				CreditCard\Part::Expiry,
 				fn(mixed $value): string => (string) $this->evaluatedAt(),
 				timeRelative: true,
 			),
@@ -218,10 +218,10 @@ final readonly class CreditCard extends AtomicField
 				'expiryWithinReach',
 				$this->expiresWithinReach(...),
 				self::MAX_YEARS_AHEAD,
-				'expiry',
+				CreditCard\Part::Expiry,
 				timeRelative: true,
 			),
-			new Constraint('securityCodeFormat', $this->hasAWellFormedSecurityCode(...), null, 'security_code'),
+			new Constraint('securityCodeFormat', $this->hasAWellFormedSecurityCode(...), null, CreditCard\Part::SecurityCode),
 		);
 	}
 

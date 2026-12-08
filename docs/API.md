@@ -756,7 +756,7 @@ than a parser:
 
 ```php
 $failed->name;    // 'minLength'     — what was checked
-$failed->part;    // 'postal_code'   — which piece of a structured value, or null
+$failed->part;    // Address\Part::PostalCode — which piece of a structured value, or null
 $failed->bound;   // 3               — the limit, ready to interpolate
 ```
 
@@ -803,8 +803,19 @@ A **part** belongs to a value, so it goes under `value`. The short form
 definition property, and `#/fields/card/name` could be the field's name or the cardholder's.
 
 Only a value that says it has parts can be read into — [`Field\HasParts`](../src/Field/HasParts.php).
-Part names are the keys submitted input uses, which are also what a constraint reports as
-`$constraint->part`, so there is one vocabulary rather than three.
+Each names its parts with one enum, [`Field\Part`](../src/Field/Part.php): `Address\Part`,
+`Money\Part`, `PhoneNumber\Part`, `CreditCard\Part` and `File\Part`. Code names a part with a case,
+which is also what a constraint reports as `$constraint->part`. A case's value, `postal_code`, is
+the key submitted input uses and the segment a path holds, so there is one vocabulary rather than
+three.
+
+```php
+PartScope::of('billing', Address\Part::PostalCode);   // #/fields/billing/value/postal_code
+Scope::parse('#/fields/billing/value/postal_code');    // the same scope, read from a path
+```
+
+A path names its part as text, so a misspelt one is refused where the rule is added rather than
+when it is written.
 
 ### Writing a rule
 
@@ -899,8 +910,8 @@ reaches the field — rather than about the definition, so no wither expresses i
 ```php
 $schema->when(ValueScope::of('shipping'))->equals(ValueScope::of('billing'));
 
-$schema->when(ValueScope::of('shipping', 'country'))
-    ->equals(ValueScope::of('billing', 'country'));
+$schema->when(ValueScope::of('shipping', Address\Part::Country))
+    ->equals(ValueScope::of('billing', Address\Part::Country));
 ```
 
 **A collection's rows are addressable by name** — see [reaching into a collection](#reaching-into-a-collection)

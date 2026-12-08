@@ -4,9 +4,11 @@ declare(strict_types=1);
 namespace Meraki\Schema\Rule;
 
 use Meraki\Schema\Definition;
+use Meraki\Schema\Field\Address;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\PartScope;
 use Meraki\Schema\Rule\Condition\Comparison;
+use Meraki\Schema\Scope;
 use Meraki\Schema\ValueScope;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,8 +85,8 @@ final class PartComparisonTest extends TestCase
 	{
 		$schema = $this->schema();
 		$schema->addRule(
-			$schema->when(ValueScope::of('shipping', 'country'))
-				->equals(ValueScope::of('billing', 'country'))
+			$schema->when(ValueScope::of('shipping', Address\Part::Country))
+				->equals(ValueScope::of('billing', Address\Part::Country))
 				->then($schema->fields->getByName('note')->makeRequired()),
 		);
 
@@ -105,8 +107,8 @@ final class PartComparisonTest extends TestCase
 	{
 		$schema = $this->schema();
 		$schema->addRule(
-			$schema->when(ValueScope::of('shipping', 'postal_code'))
-				->equals(ValueScope::of('billing', 'locality'))
+			$schema->when(ValueScope::of('shipping', Address\Part::PostalCode))
+				->equals(ValueScope::of('billing', Address\Part::Locality))
 				->then($schema->fields->getByName('note')->makeRequired()),
 		);
 
@@ -123,8 +125,8 @@ final class PartComparisonTest extends TestCase
 	{
 		$schema = $this->schema();
 		$schema->addRule(
-			$schema->when(ValueScope::of('shipping', 'dependent_locality'))
-				->equals(ValueScope::of('billing', 'dependent_locality'))
+			$schema->when(ValueScope::of('shipping', Address\Part::DependentLocality))
+				->equals(ValueScope::of('billing', Address\Part::DependentLocality))
 				->then($schema->fields->getByName('note')->makeRequired()),
 		);
 
@@ -144,7 +146,7 @@ final class PartComparisonTest extends TestCase
 	{
 		$schema = $this->schema();
 		$schema->addRule(
-			$schema->when(ValueScope::of('billing', 'street'))
+			$schema->when(ValueScope::of('billing', Address\Part::Street))
 				->isEmpty()
 				->then($schema->fields->getByName('note')->makeRequired()),
 		);
@@ -160,13 +162,17 @@ final class PartComparisonTest extends TestCase
 	{
 		$schema = $this->schema();
 		$schema->addRule(
-			$schema->when(ValueScope::of('billing', 'country'))->equals('AU')->then($schema->fields->getByName('note')->makeRequired()),
+			$schema->when(ValueScope::of('billing', Address\Part::Country))->equals('AU')->then($schema->fields->getByName('note')->makeRequired()),
 		);
 
 		$this->assertTrue($this->fired($schema, self::AU, self::AU));
 		$this->assertFalse($this->fired($schema, self::NZ, self::NZ));
 	}
 
+	/**
+	 * In code a part is a case and cannot be mistyped. A path still names it as text — it is how a
+	 * document stores a rule — so a misspelt one is refused where the rule is added.
+	 */
 	#[Test]
 	public function a_mistyped_part_is_refused_where_the_rule_is_written(): void
 	{
@@ -175,7 +181,7 @@ final class PartComparisonTest extends TestCase
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage('has no part "ctry"');
 
-		$schema->addRule($schema->when(ValueScope::of('billing', 'ctry'))->equals('AU')->then($schema->fields->getByName('note')->makeRequired()));
+		$schema->addRule($schema->when(Scope::parse('#/fields/billing/value/ctry'))->equals('AU')->then($schema->fields->getByName('note')->makeRequired()));
 	}
 
 	#[Test]
@@ -186,7 +192,7 @@ final class PartComparisonTest extends TestCase
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage('holds one value rather than named parts');
 
-		$schema->addRule($schema->when(ValueScope::of('note', 'country'))->equals('AU')->then($schema->fields->getByName('note')->makeRequired()));
+		$schema->addRule($schema->when(ValueScope::of('note', Address\Part::Country))->equals('AU')->then($schema->fields->getByName('note')->makeRequired()));
 	}
 
 	/**
@@ -201,8 +207,8 @@ final class PartComparisonTest extends TestCase
 		$this->expectExceptionMessage('has no part "ctry"');
 
 		$schema->addRule(
-			$schema->when(ValueScope::of('billing', 'country'))
-				->equals(ValueScope::of('shipping', 'ctry'))
+			$schema->when(ValueScope::of('billing', Address\Part::Country))
+				->equals(Scope::parse('#/fields/shipping/value/ctry'))
 				->then($schema->fields->getByName('note')->makeRequired()),
 		);
 	}
@@ -212,8 +218,8 @@ final class PartComparisonTest extends TestCase
 	{
 		$schema = $this->schema();
 		$schema->addRule(
-			$schema->when(ValueScope::of('shipping', 'country'))
-				->notEquals(ValueScope::of('billing', 'country'))
+			$schema->when(ValueScope::of('shipping', Address\Part::Country))
+				->notEquals(ValueScope::of('billing', Address\Part::Country))
 				->then($schema->fields->getByName('note')->makeRequired()),
 		);
 
@@ -236,7 +242,7 @@ final class PartComparisonTest extends TestCase
 	 */
 	#[Test]
 	#[DataProvider('spellingsOfOnePlace')]
-	public function a_rule_matches_whichever_spelling_it_was_written_with(string $part, array $spellings): void
+	public function a_rule_matches_whichever_spelling_it_was_written_with(Address\Part $part, array $spellings): void
 	{
 		foreach ($spellings as $spelling) {
 			$schema = $this->schema();
@@ -246,15 +252,15 @@ final class PartComparisonTest extends TestCase
 				$schema->when(PartScope::of('billing', $part))->equals($spelling)->then($note->makeOptional()),
 			);
 
-			$this->assertTrue($this->fired($schema, self::AU, self::AU), "{$part} = {$spelling}");
+			$this->assertTrue($this->fired($schema, self::AU, self::AU), "{$part->value} = {$spelling}");
 		}
 	}
 
-	/** @return iterable<string, array{string, list<string>}> */
+	/** @return iterable<string, array{Address\Part, list<string>}> */
 	public static function spellingsOfOnePlace(): iterable
 	{
-		yield 'a subdivision' => ['subdivision', ['QLD', 'qld', 'AU-QLD', 'au-qld', 'Queensland']];
-		yield 'a country' => ['country', ['AU', 'au', 'Australia']];
+		yield 'a subdivision' => [Address\Part::Subdivision, ['QLD', 'qld', 'AU-QLD', 'au-qld', 'Queensland']];
+		yield 'a country' => [Address\Part::Country, ['AU', 'au', 'Australia']];
 	}
 
 	#[Test]
@@ -266,7 +272,7 @@ final class PartComparisonTest extends TestCase
 		$note = $schema->fields->getByName(new FieldName('note'));
 
 		$schema->addRule(
-			$schema->when(PartScope::of('billing', 'subdivision'))->equals('NSW')->then($note->makeOptional()),
+			$schema->when(PartScope::of('billing', Address\Part::Subdivision))->equals('NSW')->then($note->makeOptional()),
 		);
 
 		$this->assertFalse($this->fired($schema, self::AU, self::AU));
@@ -287,7 +293,7 @@ final class PartComparisonTest extends TestCase
 		$note = $schema->fields->getByName(new FieldName('note'));
 
 		$schema->addRule(
-			$schema->when(PartScope::of('billing', 'subdivision'))->equals('QLD')->then($note->makeOptional()),
+			$schema->when(PartScope::of('billing', Address\Part::Subdivision))->equals('QLD')->then($note->makeOptional()),
 		);
 
 		$noCountry = array_diff_key(self::AU, ['country' => null]);
@@ -314,7 +320,7 @@ final class PartComparisonTest extends TestCase
 		$twoLines = ['street' => ['Level 3', 'PO Box 42']] + self::AU;
 
 		$schema->addRule(
-			$schema->when(PartScope::of('billing', 'street'))->{$verb}($argument)->then($note->makeOptional()),
+			$schema->when(PartScope::of('billing', Address\Part::Street))->{$verb}($argument)->then($note->makeOptional()),
 		);
 
 		$this->assertSame($expected, $this->fired($schema, $twoLines, self::AU));
@@ -345,7 +351,7 @@ final class PartComparisonTest extends TestCase
 		$this->expectExceptionMessageMatches('/holds a list of entries, which has no order/');
 
 		$schema->addRule(
-			$schema->when(PartScope::of('billing', 'street'))->isAtLeast(3)->then($note->makeOptional()),
+			$schema->when(PartScope::of('billing', Address\Part::Street))->isAtLeast(3)->then($note->makeOptional()),
 		);
 	}
 
@@ -357,7 +363,7 @@ final class PartComparisonTest extends TestCase
 		$note = $schema->fields->getByName(new FieldName('note'));
 
 		$schema->addRule(
-			$schema->when(PartScope::of('billing', 'postal_code'))->isAtLeast('1000')->then($note->makeOptional()),
+			$schema->when(PartScope::of('billing', Address\Part::PostalCode))->isAtLeast('1000')->then($note->makeOptional()),
 		);
 
 		$this->assertCount(1, $schema->rules);

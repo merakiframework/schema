@@ -178,7 +178,7 @@ foreach ($result->getFailed() as $fieldResult) {
 	}
 
 	foreach ($fieldResult->getFailed() as $failure) {
-		printf("    %-18s %s\n", $failure->name, $failure->part === null ? '' : "(part: {$failure->part})");
+		printf("    %-18s %s\n", $failure->name, $failure->part === null ? '' : "(part: {$failure->part->value})");
 	}
 }
 

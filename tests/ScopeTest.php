@@ -212,7 +212,7 @@ final class ScopeTest extends TestCase
 		// rather than two classes to know about. PartScope::of() still exists for building one
 		// directly; this is the spelling to reach for.
 		$this->assertSame('#/fields/billing/value', (string) ValueScope::of('billing'));
-		$this->assertSame('#/fields/billing/value/country', (string) ValueScope::of('billing', 'country'));
+		$this->assertSame('#/fields/billing/value/country', (string) ValueScope::of('billing', Field\Address\Part::Country));
 	}
 
 	#[Test]
@@ -223,7 +223,7 @@ final class ScopeTest extends TestCase
 		// every `instanceof ValueScope` in the rule engine to include parts, and each is there to
 		// exclude them: a part resolves to whatever the value put in it, not to a ParsedValue.
 		$whole = ValueScope::of('billing');
-		$part = ValueScope::of('billing', 'country');
+		$part = ValueScope::of('billing', Field\Address\Part::Country);
 
 		$this->assertInstanceOf(ValueScope::class, $whole);
 		$this->assertInstanceOf(PartScope::class, $part);
@@ -234,7 +234,21 @@ final class ScopeTest extends TestCase
 	#[Test]
 	public function a_part_reached_either_way_is_the_same_scope(): void
 	{
-		$this->assertEquals(PartScope::of('billing', 'country'), ValueScope::of('billing', 'country'));
+		$this->assertEquals(PartScope::of('billing', Field\Address\Part::Country), ValueScope::of('billing', Field\Address\Part::Country));
+	}
+
+	/**
+	 * In code a part is named by its case, so it cannot be misspelled. A path is how a scope is
+	 * stored and written in a document, and it names the part by the case's value — so reading
+	 * one back gives the very scope the case built.
+	 */
+	#[Test]
+	public function a_part_read_from_a_path_is_the_scope_its_case_builds(): void
+	{
+		$built = PartScope::of('billing', Field\Address\Part::PostalCode);
+
+		$this->assertSame('#/fields/billing/value/postal_code', (string) $built);
+		$this->assertTrue(Scope::parse('#/fields/billing/value/postal_code')->equals($built));
 	}
 
 }

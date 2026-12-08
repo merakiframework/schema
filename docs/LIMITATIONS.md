@@ -313,9 +313,9 @@ A scope can name a field, one of its public properties, or **one part** of the v
 field owns. It cannot go deeper.
 
 ```php
-ValueScope::of('addr');                 // #/fields/addr/value         — the whole address
-ValueScope::of('addr', 'country');      // #/fields/addr/value/country — one part
-Scope::parse('#/fields/addr/a/b/c');    // InvalidScope — too many segments
+ValueScope::of('addr');                         // #/fields/addr/value         — the whole address
+ValueScope::of('addr', Address\Part::Country);  // #/fields/addr/value/country — one part
+Scope::parse('#/fields/addr/a/b/c');            // InvalidScope — too many segments
 ```
 
 One part is enough for the case that motivated this — "when the address is in AU, require the

@@ -127,7 +127,7 @@ final class SetTest extends TestCase
 		$messages = $result->messages;
 
 		$this->assertInstanceOf(PartedSet::class, $messages);
-		$this->assertSame(['subdivision', 'postal_code'], $messages->parts);
+		$this->assertSame([Field\Address\Part::Subdivision, Field\Address\Part::PostalCode], $messages->parts);
 		$this->assertSame(['bad state', 'bad postcode'], $messages->all);
 	}
 
@@ -145,15 +145,16 @@ final class SetTest extends TestCase
 		$messages = $result->messages;
 
 		$this->assertInstanceOf(PartedSet::class, $messages);
-		$this->assertSame(['postal_code'], $messages->parts);
-		$this->assertTrue($messages->forPart('locality')->isEmpty());
+		$this->assertSame([Field\Address\Part::PostalCode], $messages->parts);
+		$this->assertTrue($messages->forPart(Field\Address\Part::Locality)->isEmpty());
 	}
 
 	#[Test]
-	public function asking_about_a_part_that_does_not_exist_is_refused(): void
+	public function asking_about_another_kind_of_values_part_is_refused(): void
 	{
-		// "No messages" is a legitimate answer for a part that is fine, so a typo that returned it
-		// would be invisible forever — the same reason a scope refuses a mistyped part.
+		// "No messages" is a legitimate answer for a part that is fine, so asking an address about
+		// a phone number's part and getting it would hide the mistake forever. A case cannot be
+		// misspelt, but it can come from the wrong enum.
 		$field = new Field\Address(new FieldName('billing'), ['AU']);
 		$messages = $field->validate(null)->messages;
 
@@ -162,7 +163,7 @@ final class SetTest extends TestCase
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessageMatches('/postal_code/');
 
-		$messages->forPart('postcode');
+		$messages->forPart(Field\PhoneNumber\Part::Number);
 	}
 
 	#[Test]
