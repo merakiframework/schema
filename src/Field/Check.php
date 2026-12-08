@@ -10,7 +10,7 @@ use BackedEnum;
  *
  * Each field declares its own as a string-backed enum — `Text\Check::MinLength` — and the case's
  * value is the name a language pack writes a message under and a resolution document carries:
- * `minLength`. An interface extending {@see BackedEnum} is one only an enum can implement, so a
+ * `minLength`. An interface extending {@see \BackedEnum} is one only an enum can implement, so a
  * check is a case of a closed list rather than a string somebody typed where it was used; code
  * naming one gets completion, and a misspelling does not compile.
  *

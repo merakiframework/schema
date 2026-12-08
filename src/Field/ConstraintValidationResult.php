@@ -79,6 +79,15 @@ final class ConstraintValidationResult implements ValidationResult, \JsonSeriali
 		return $check instanceof Check ? $this->code === $check : $this->name === $check;
 	}
 
+	/**
+	 * `{"name": …, "status": …}`, with `part` and `bound` when there is one.
+	 *
+	 * Absent rather than null, so a reader asks one question — is it there — and never has to
+	 * tell "no limit" from "a limit of nothing". A bound of `0` or `false` is a limit and is
+	 * written.
+	 *
+	 * @return array{name: string, status: string, part?: string, bound?: string|int|float|bool|list<string|int>}
+	 */
 	public function jsonSerialize(): array
 	{
 		$written = ['name' => $this->name, 'status' => Json\Encode::status($this->status)];

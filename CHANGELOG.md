@@ -10,6 +10,22 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A constraint is named by a case of its field's enum
+
+`7f058d5d` · 2026-12-08
+
+Every field names what it checks with an enum of its own implementing Field\Check, the way it
+names its parts. The case's value is the name a verdict was always reported under, so a language
+pack, a resolution document and a stored rule see nothing change; code naming a constraint gets
+completion, and a misspelling no longer reads as a check the field does not make.
+
+The part a check concerns moves onto the case, so Constraint takes Check $code and loses its part
+argument, and its name and part are read from the case — known before anything is validated, and
+the same wherever a constraint is built. ConstraintValidationResult carries the case too.
+forConstraint(), ConstraintResults::named() and Constraint\Set::named() take a case or a wire
+name, through one is() on the constraint and its verdict: a case matches by identity, so another
+field's check sharing the wire name is not this one.
+
 ### A record with nothing in it was not submitted
 
 `8034298a` · 2026-12-08
