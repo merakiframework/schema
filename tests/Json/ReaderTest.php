@@ -285,4 +285,103 @@ final class ReaderTest extends TestCase
 			]],
 		));
 	}
+
+	// ── a change to a map ─────────────────────────────────────────────────────────────────
+
+	/**
+	 * A deposit in AUD or USD, at least 10 AUD, and a rule making the given change to it.
+	 *
+	 * @param array<string, mixed> $changes
+	 */
+	private static function depositDocument(array $changes): string
+	{
+		return self::document(
+			[
+				['type' => 'boolean', 'name' => 'flag'],
+				[
+					'type' => 'money',
+					'name' => 'deposit',
+					'allowedCurrencies' => ['AUD' => 2, 'USD' => 2],
+					'minAmounts' => ['AUD' => '10.00'],
+				],
+			],
+			[[
+				'when' => ['type' => 'equals', 'scope' => '#/fields/flag/value', 'expected' => true],
+				'then' => [['action' => 'reconfigure', 'field' => '#/fields/deposit', 'changes' => $changes]],
+			]],
+		);
+	}
+
+	private static function depositOf(string $currency, string $amount): object
+	{
+		return (object) ['flag' => true, 'deposit' => (object) ['currency' => $currency, 'amount' => $amount]];
+	}
+
+	/**
+	 * A change to a map is a JSON Merge Patch (RFC 7386): the entries it names are set, and the
+	 * rest of the map is left as it is.
+	 */
+	#[Test]
+	public function a_change_to_a_map_sets_the_entries_it_names_and_keeps_the_rest(): void
+	{
+		$schema = (new Reader())->read(self::depositDocument(['allowedCurrencies' => ['NZD' => 2]]));
+
+		$this->assertFalse($schema->validate(self::depositOf('NZD', '1.00'))->anyFailed(), 'NZD is allowed.');
+		$this->assertTrue($schema->validate(self::depositOf('AUD', '5.00'))->anyFailed(), 'The AUD floor is kept.');
+		$this->assertFalse($schema->validate(self::depositOf('USD', '1.00'))->anyFailed(), 'USD is still allowed.');
+	}
+
+	#[Test]
+	public function a_null_entry_in_a_change_removes_it(): void
+	{
+		$schema = (new Reader())->read(self::depositDocument(['minAmounts' => ['AUD' => null]]));
+
+		$this->assertFalse($schema->validate(self::depositOf('AUD', '5.00'))->anyFailed());
+	}
+
+	/**
+	 * Removing an entry goes round the withers, since no wither removes one. So the field it leaves
+	 * has to be one the withers could build, or a document could describe what no author could:
+	 * here, a floor for a currency that is no longer allowed.
+	 */
+	#[Test]
+	public function a_change_cannot_remove_an_entry_that_another_still_needs(): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+		$this->expectExceptionMessage('AUD');
+
+		(new Reader())->read(self::depositDocument(['allowedCurrencies' => ['AUD' => null]]));
+	}
+
+	/**
+	 * Null means "remove" only in a change, where there is something to remove it from. A field's
+	 * own document describes every entry it has.
+	 */
+	#[Test]
+	public function a_field_document_cannot_hold_a_null_entry(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('/fields/0/minAmounts/AUD');
+
+		(new Reader())->read(self::document([
+			['type' => 'money', 'name' => 'deposit', 'allowedCurrencies' => ['AUD' => 2], 'minAmounts' => ['AUD' => null]],
+		]));
+	}
+
+	/**
+	 * A list's entries have no names to patch by, so a change to one is still the whole list.
+	 */
+	#[Test]
+	public function a_change_to_a_list_cannot_be_written_as_a_patch(): void
+	{
+		$this->expectException(MalformedDocument::class);
+
+		(new Reader())->read(self::document(
+			[['type' => 'boolean', 'name' => 'flag'], ['type' => 'email_address', 'name' => 'email', 'allowedDomains' => ['example.test']]],
+			[[
+				'when' => ['type' => 'equals', 'scope' => '#/fields/flag/value', 'expected' => true],
+				'then' => [['action' => 'reconfigure', 'field' => '#/fields/email', 'changes' => ['allowedDomains' => ['0' => null]]]],
+			]],
+		));
+	}
 }

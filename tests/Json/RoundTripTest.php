@@ -214,6 +214,75 @@ final class RoundTripTest extends TestCase
 		);
 	}
 
+	/**
+	 * A rule's change to a map is written as the entries it changed, and read back by laying them
+	 * over the field. Reading `allowedCurrencies` as a whole list to replace used to clear the
+	 * bounds with it, so a rule that only allowed one more currency came back taking the authored
+	 * minimum away.
+	 *
+	 * @return iterable<string, array{\Closure(Field\Money): Field\Money, string, list<array{string, string}>}>
+	 */
+	public static function mapChanges(): iterable
+	{
+		$aud5 = ['AUD', '5.00'];
+		$nzd1 = ['NZD', '1.00'];
+		$usd25 = ['USD', '25.00'];
+
+		yield 'an entry added' => [
+			static fn(Field\Money $m) => $m->allowCurrencies(['NZD']),
+			'{"allowedCurrencies": {"NZD": 2}}',
+			[$aud5, $nzd1],
+		];
+		yield 'an entry set' => [
+			static fn(Field\Money $m) => $m->minAmountOf('USD', '30.00'),
+			'{"minAmounts": {"USD": "30.00"}}',
+			[$aud5, $usd25],
+		];
+		yield 'entries removed' => [
+			static fn(Field\Money $m) => $m->clearAllowedCurrencies()->allowCurrencies(['NZD']),
+			'{"allowedCurrencies": {"AUD": null, "USD": null, "NZD": 2}, "minAmounts": {"AUD": null}}',
+			[$aud5, $nzd1],
+		];
+		yield 'a bound removed and its currency kept' => [
+			static fn(Field\Money $m) => $m->clearAllowedCurrencies()->allowCurrencies(['AUD' => 2, 'USD' => 2]),
+			'{"minAmounts": {"AUD": null}}',
+			[$aud5],
+		];
+	}
+
+	/**
+	 * @param \Closure(Field\Money): Field\Money $change
+	 * @param list<array{string, string}> $deposits
+	 */
+	#[Test]
+	#[DataProvider('mapChanges')]
+	public function a_change_to_a_map_reads_back_as_the_change_it_was(\Closure $change, string $written, array $deposits): void
+	{
+		$schema = new Definition('UTC', 'booking');
+		$flag = $schema->createBooleanField('flag');
+		$deposit = $schema->createMoneyField('deposit', ['AUD' => 2, 'USD' => 2])->minAmountOf('AUD', '10.00');
+		$schema->add($flag, $deposit);
+		$schema->addRule($schema->when($flag)->equals(true)->then($change($deposit)));
+
+		$read = self::reader()->read((string) json_encode($schema));
+
+		$this->assertJsonStringEqualsJsonString(
+			$written,
+			(string) json_encode(json_decode((string) json_encode($schema))->rules[0]->then[0]->changes),
+		);
+		$this->assertJsonStringEqualsJsonString((string) json_encode($schema), (string) json_encode($read));
+
+		foreach ($deposits as [$currency, $amount]) {
+			$data = (object) ['flag' => true, 'deposit' => (object) ['currency' => $currency, 'amount' => $amount]];
+
+			$this->assertSame(
+				self::verdicts($schema->validate($data)->forField('deposit')),
+				self::verdicts($read->validate($data)->forField('deposit')),
+				"{$amount} {$currency} is judged the same once read back.",
+			);
+		}
+	}
+
 	#[Test]
 	public function a_quantifier_survives_by_name(): void
 	{

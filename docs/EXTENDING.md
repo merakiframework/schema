@@ -205,6 +205,11 @@ an array to a `string` parameter raises a `TypeError`, which is not what a lifec
 the copy. Writing to a field is a fatal. This is also what makes your field usable as a rule
 outcome for free — see below.
 
+A rule records which properties your withers changed, and how depends on the property's shape.
+An array keyed by name, like `Money::$minAmounts`, is recorded as the entries that changed, so two
+rules setting different keys both hold. Never store null as one of its values, since a null entry
+means "taken out". A list is recorded whole, and so is anything else.
+
 **5. `when()` says which questions a rule may ask.** The one member you have to declare that
 cannot be derived for you:
 

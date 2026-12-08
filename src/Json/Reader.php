@@ -114,7 +114,7 @@ final readonly class Reader
 		}
 
 		foreach (Read::objectsIn($document, 'rules', '') as $index => $rule) {
-			$schema->addRule($this->rule($rule, $schema->fields, "/rules/{$index}"));
+			$schema->addRule($this->rule($rule, $schema->fields, $schema->timeZone, "/rules/{$index}"));
 		}
 
 		return $schema;
@@ -135,7 +135,7 @@ final readonly class Reader
 
 		[$field, $built] = $this->construct($class, $name, $document, $timeZone, $at);
 
-		return $this->configure($field, $document, $at, "a {$type} field", ['type', 'name', ...$built]);
+		return $this->configure($field, $document, $timeZone, $at, "a {$type} field", ['type', 'name', ...$built]);
 	}
 
 	/**
@@ -290,13 +290,23 @@ final readonly class Reader
 	 * against the constraints so far.
 	 *
 	 * Shared by fields and by the changes a rule makes, so a rule can do through a document exactly
-	 * what an author could do through the withers, and nothing more.
+	 * what an author could do through the withers, and nothing more. The one difference between
+	 * the two is a map: a change to one is a patch, which {@see self::entries()} reads.
 	 *
+	 * @param TimeZoneRegion $timeZone the schema's, for a field built inside this one
 	 * @param list<string> $skip keys already dealt with
+	 * @param bool $isChange whether this is a rule's change rather than a field's own document
 	 * @throws MalformedDocument
 	 */
-	private function configure(Field $field, stdClass $document, string $at, string $what, array $skip): Field
-	{
+	private function configure(
+		Field $field,
+		stdClass $document,
+		TimeZoneRegion $timeZone,
+		string $at,
+		string $what,
+		array $skip,
+		bool $isChange = false,
+	): Field {
 		$appliers = self::appliers($field);
 		$allowed = [...$skip, ...array_keys($appliers), 'optional', 'defaultValue'];
 
@@ -308,7 +318,7 @@ final readonly class Reader
 				continue;
 			}
 
-			$field = $appliers[$key]($field, $value, "{$at}/{$key}", $this);
+			$field = $appliers[$key]($field, $value, "{$at}/{$key}", $this, $timeZone, $isChange);
 		}
 
 		if (property_exists($document, 'optional')) {
@@ -350,7 +360,7 @@ final readonly class Reader
 	 * One entry per property, and the wither named in it is the one an author calls — so this
 	 * table is the configuration surface of every field, said once more in terms of a document.
 	 *
-	 * @return array<string, Closure(mixed, mixed, string, self): Field>
+	 * @return array<string, Closure(mixed, mixed, string, self, TimeZoneRegion, bool): Field>
 	 */
 	private static function appliers(Field $field): array
 	{
@@ -388,7 +398,12 @@ final readonly class Reader
 					static fn($f) => $f->allowsDuplicates,
 					static fn($f) => $f->allowDuplicates(),
 				),
-				'rowRules' => static fn($f, $v, $at, self $reader) => $reader->rowRules($f, $v, $at),
+				'rowRules' => static fn($f, $v, $at, self $reader, TimeZoneRegion $timeZone) => $reader->rowRules(
+					$f,
+					$v,
+					$timeZone,
+					$at,
+				),
 			],
 			$field instanceof Field\CreditCard => [
 				'mustExpireInFuture' => self::flag(
@@ -463,15 +478,17 @@ final readonly class Reader
 				),
 			],
 			$field instanceof Field\Money => [
-				'allowedCurrencies' => static fn($f, $v, $at, self $reader) => self::currencies(
-					$f,
-					$reader->scales($v, $at),
+				'allowedCurrencies' => self::entries(
+					'allowedCurrencies',
+					static fn($f, string $code, $scale, $at) => $f->allowCurrencies([$code => Read::int($scale, $at)]),
 				),
-				'minAmounts' => self::amounts(
-					static fn($f, string $code, string $amount) => $f->minAmountOf($code, $amount),
+				'minAmounts' => self::entries(
+					'minAmounts',
+					static fn($f, string $code, $amount, $at) => $f->minAmountOf($code, Read::string($amount, $at)),
 				),
-				'maxAmounts' => self::amounts(
-					static fn($f, string $code, string $amount) => $f->maxAmountOf($code, $amount),
+				'maxAmounts' => self::entries(
+					'maxAmounts',
+					static fn($f, string $code, $amount, $at) => $f->maxAmountOf($code, Read::string($amount, $at)),
 				),
 			],
 			$field instanceof Field\Name => $length,
@@ -610,26 +627,41 @@ final readonly class Reader
 	}
 
 	/**
-	 * @param array<string, int> $scales
-	 */
-	private static function currencies(Field\Money $field, array $scales): Field
-	{
-		$cleared = $field->clearAllowedCurrencies();
-
-		return $scales === [] ? $cleared : $cleared->allowCurrencies($scales);
-	}
-
-	/**
-	 * Amounts by currency, each through the wither that sets one.
+	 * A map keyed by name, an entry at a time through the wither that sets one.
 	 *
-	 * @param Closure(mixed, string, string): Field $set
-	 * @return Closure(mixed, mixed, string): Field
+	 * In a rule's change the map is a JSON Merge Patch (RFC 7386), as
+	 * {@see \Meraki\Schema\Rule\Outcome\MergePatch} writes it: an entry with a value is set, an
+	 * entry written as null is taken out, and an entry not mentioned is left as it is. No wither
+	 * takes out one entry, so that goes straight onto the field, and {@see self::outcome()} then
+	 * checks the field it leaves is one the withers could have built.
+	 *
+	 * In a field's own document every entry is there to be set, so a null is refused like any other
+	 * value of the wrong type.
+	 *
+	 * @param string $property the field's property holding the map
+	 * @param Closure(mixed, string, mixed, string): Field $set the field, the key, its value, and
+	 *        where it was read
+	 * @return Closure(mixed, mixed, string, self, TimeZoneRegion, bool): Field
 	 */
-	private static function amounts(Closure $set): Closure
+	private static function entries(string $property, Closure $set): Closure
 	{
-		return static function ($f, $v, $at) use ($set): Field {
-			foreach (Read::map($v, $at) as $currency => $amount) {
-				$f = $set($f, (string) $currency, Read::string($amount, "{$at}/{$currency}"));
+		return static function ($f, $v, $at, self $reader, TimeZoneRegion $timeZone, bool $isChange) use (
+			$property,
+			$set,
+		): Field {
+			$entries = Read::map($v, $at);
+
+			if ($isChange) {
+				$removed = array_filter($entries, static fn(mixed $entry): bool => $entry === null);
+
+				if ($removed !== []) {
+					$f = $f->reconfiguredWith([$property => array_diff_key(get_object_vars($f)[$property], $removed)]);
+					$entries = array_diff_key($entries, $removed);
+				}
+			}
+
+			foreach ($entries as $key => $value) {
+				$f = $set($f, (string) $key, $value, "{$at}/{$key}");
 			}
 
 			return $f;
@@ -644,8 +676,12 @@ final readonly class Reader
 	 *
 	 * @throws MalformedDocument
 	 */
-	private function rowRules(Field\Collection $collection, mixed $value, string $at): Field\Collection
-	{
+	private function rowRules(
+		Field\Collection $collection,
+		mixed $value,
+		TimeZoneRegion $timeZone,
+		string $at,
+	): Field\Collection {
 		$documents = Read::objects($value, $at);
 		$existing = $collection->rowRules->toArray();
 
@@ -662,7 +698,7 @@ final readonly class Reader
 		$added = [];
 
 		foreach (array_slice($documents, count($existing), preserve_keys: true) as $index => $rule) {
-			$added[] = $this->rule($rule, $template, "{$at}/{$index}");
+			$added[] = $this->rule($rule, $template, $timeZone, "{$at}/{$index}");
 		}
 
 		return $added === [] ? $collection : $collection->forEachRow(...$added);
@@ -671,18 +707,18 @@ final readonly class Reader
 	/**
 	 * @throws MalformedDocument
 	 */
-	private function rule(stdClass $document, Field\Set $against, string $at): Rule\Draft
+	private function rule(stdClass $document, Field\Set $against, TimeZoneRegion $timeZone, string $at): Rule\Draft
 	{
 		Read::onlyKeys($document, ['when', 'then', 'else'], $at, 'a rule');
 
 		$draft = new Rule\Draft($this->condition(Read::objectIn($document, 'when', $at), "{$at}/when"));
 
 		foreach (Read::objectsIn($document, 'then', $at) as $index => $outcome) {
-			$draft = $draft->then($this->outcome($outcome, $against, "{$at}/then/{$index}"));
+			$draft = $draft->then($this->outcome($outcome, $against, $timeZone, "{$at}/then/{$index}"));
 		}
 
 		foreach (Read::objects($document->else ?? [], "{$at}/else") as $index => $outcome) {
-			$draft = $draft->else($this->outcome($outcome, $against, "{$at}/else/{$index}"));
+			$draft = $draft->else($this->outcome($outcome, $against, $timeZone, "{$at}/else/{$index}"));
 		}
 
 		return $draft;
@@ -793,8 +829,12 @@ final readonly class Reader
 	/**
 	 * @throws MalformedDocument
 	 */
-	private function outcome(stdClass $document, Field\Set $against, string $at): Field|Rule\Outcome
-	{
+	private function outcome(
+		stdClass $document,
+		Field\Set $against,
+		TimeZoneRegion $timeZone,
+		string $at,
+	): Field|Rule\Outcome {
 		$action = Read::stringIn($document, 'action', $at);
 		$path = Read::stringIn($document, 'field', $at);
 
@@ -826,12 +866,42 @@ final readonly class Reader
 
 		// A copy even when nothing changes: an outcome is read by comparing the field it is given
 		// against the one on the schema, and the very same instance reads as one never configured.
-		return $this->configure(
+		$changed = $this->configure(
 			$target->reconfiguredWith([]),
 			$changes,
+			$timeZone,
 			"{$at}/changes",
 			'a change to a field',
 			[],
+			isChange: true,
 		);
+
+		// Taking an entry out of a map goes round the withers, since none does it. So the field left
+		// is built again from its own document, which goes through them: a currency taken out while
+		// its minimum stays is refused here, as it would be in code, rather than read as a field no
+		// author could have written.
+		if (self::takesOutAnEntry($changes)) {
+			$this->field(
+				Read::object(json_decode((string) json_encode($changed, JSON_THROW_ON_ERROR)), "{$at}/changes"),
+				$timeZone,
+				"{$at}/changes",
+			);
+		}
+
+		return $changed;
+	}
+
+	/**
+	 * Whether a change takes an entry out of a map — written, as in a JSON Merge Patch, as null.
+	 */
+	private static function takesOutAnEntry(stdClass $changes): bool
+	{
+		foreach (get_object_vars($changes) as $value) {
+			if ($value instanceof stdClass && in_array(null, get_object_vars($value), true)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

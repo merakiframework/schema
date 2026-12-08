@@ -28,6 +28,12 @@ use Meraki\Schema\Rule\Outcome;
  * also serialise as data a JavaScript implementation can apply, which a stored field object would
  * not, and they read back — `$applied->outcome->changes` says exactly what a rule did.
  *
+ * A map keyed by name — Money's minimum per currency — composes the same way one level down. Its
+ * change is stored as a {@see MergePatch} of the entries that differ and laid over the map as it
+ * stands, so a rule raising the AUD minimum and another raising the USD one both hold. Storing the
+ * whole map let whichever ran last put the other's entry back as authored. A list is still
+ * replaced whole: its entries have no names to merge by.
+ *
  * ### Why comparing by identity is right
  *
  * {@see Field\Definition::with()} clones, so a property no wither touched is the *same instance*
@@ -44,7 +50,8 @@ final readonly class Reconfigure implements Outcome
 	private const DERIVED = ['name', 'constraints'];
 
 	/**
-	 * @param array<string, mixed> $changes the properties that differ, and what they became
+	 * @param array<string, mixed> $changes the properties that differ, and what they became; for
+	 *        a map keyed by name, a {@see MergePatch} of the entries that differ
 	 */
 	private function __construct(
 		private FieldScope $scope,
@@ -88,7 +95,16 @@ final readonly class Reconfigure implements Outcome
 
 	public function applyTo(Field $field): Field
 	{
-		return $field->reconfiguredWith($this->changes);
+		$current = get_object_vars($field);
+		$changes = [];
+
+		foreach ($this->changes as $property => $value) {
+			$changes[$property] = $value instanceof MergePatch
+				? $value->over(is_array($current[$property] ?? null) ? $current[$property] : [])
+				: $value;
+		}
+
+		return $field->reconfiguredWith($changes);
 	}
 
 	public function getScope(): FieldScope
@@ -110,8 +126,23 @@ final readonly class Reconfigure implements Outcome
 				continue;
 			}
 
-			if (!array_key_exists($property, $before) || $before[$property] !== $value) {
+			$was = $before[$property] ?? null;
+
+			if (array_key_exists($property, $before) && $was === $value) {
+				continue;
+			}
+
+			if (!MergePatch::fits($was, $value)) {
 				$changes[$property] = $value;
+
+				continue;
+			}
+
+			$patch = MergePatch::between($was, $value);
+
+			// The same entries in another order, which some withers produce: no change.
+			if (!$patch->isEmpty()) {
+				$changes[$property] = $patch;
 			}
 		}
 
@@ -120,7 +151,8 @@ final readonly class Reconfigure implements Outcome
 
 	/**
 	 * Each change written the way the field writes that property, so a reader replays it through
-	 * the same wither. An empty set of changes is still an object, `{}`.
+	 * the same wither — a map's as a JSON Merge Patch, the entries that differ with null for one
+	 * taken out. An empty set of changes is still an object, `{}`.
 	 *
 	 * @return array<string, mixed>
 	 */

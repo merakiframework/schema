@@ -902,6 +902,22 @@ this library has never heard of — there is no `thenRequire()` and no list of o
 extend. Storing the difference rather than the field is what makes two rules touching one field
 merge instead of clobbering, and what makes an outcome serialisable.
 
+**A map merges by entry.** A property keyed by name, such as `Money::$minAmounts`, is stored as
+a `Rule\Outcome\MergePatch` of the entries the rule changed, and laid over the field as it
+stands. So one rule raising the AUD minimum and another raising the USD minimum both hold:
+
+```php
+$deposit = $schema->createMoneyField('deposit', ['AUD' => 2, 'USD' => 2])->minAmountOf('AUD', '10.00');
+
+->then($deposit->minAmountOf('AUD', '20.00'))   // changes: {"minAmounts": {"AUD": "20.00"}}
+->then($deposit->clearAllowedCurrencies()->allowCurrencies(['NZD']))
+// changes: {"allowedCurrencies": {"AUD": null, "USD": null, "NZD": 2}, "minAmounts": {"AUD": null}}
+```
+
+In a document that is a JSON Merge Patch (RFC 7386): an entry taken out is written as `null`. A
+list, such as `allowedCountries`, has no names to merge by, so it is still replaced whole and the
+later rule's list wins.
+
 `thenIgnore()` is the one named verb left, because ignoring is about a *request* — the input never
 reaches the field — rather than about the definition, so no wither expresses it.
 
