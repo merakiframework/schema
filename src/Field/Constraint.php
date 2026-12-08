@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Meraki\Schema\Field;
 
-use Meraki\Schema\Exception\InvalidConstraint;
 use Closure;
 
 /**
@@ -22,22 +21,25 @@ use Closure;
  */
 final readonly class Constraint
 {
+	/** The part of a structured value this concerns, or null for the whole value — the check's. */
+	public ?Part $part;
+
+	/** The check's wire name: what a verdict reports under and a language pack is keyed by. */
+	public string $name;
+
 	/**
-	 * @param string $name what is checked, and the name a failure is reported under
+	 * @param Check $code what is checked, as a case of the field's own enum
 	 * @param Closure(mixed): (bool|null) $check true passes, false fails, null skips
 	 * @param string|int|float|bool|list<string|int>|null $bound the limit that applies, ready for
 	 *        a message; null when there is nothing to interpolate, as for a PO-box check
-	 * @param Part|null $part the part of a structured value this concerns, e.g.
-	 *        `Address\Part::PostalCode`; null when it concerns the whole value
 	 * @param Closure(mixed): (string|int|float|bool|list<string|int>|null)|null $boundFor the bound
 	 *        that applies to a *particular* value, for a limit that only exists once you know what
 	 *        was submitted
 	 */
 	public function __construct(
-		public string $name,
+		public Check $code,
 		public Closure $check,
 		public string|int|float|bool|array|null $bound = null,
-		public ?Part $part = null,
 		public ?Closure $boundFor = null,
 		/**
 		 * Whether the answer depends on *when* it is asked.
@@ -54,14 +56,24 @@ final readonly class Constraint
 		 */
 		public bool $timeRelative = false,
 	) {
-		if ($name === '') {
-			throw InvalidConstraint::mustBeNamed();
-		}
-
+		$this->part = $code->part();
+		$this->name = (string) $code->value;
 	}
 
 	/**
-	 * Runs the check and reports it, carrying the part and bound through so the caller does
+	 * Whether this is the check asked about: the same case, or — for code that speaks the wire,
+	 * like a language pack or a document — the same wire name.
+	 *
+	 * A case is matched by identity, so another field's check sharing the wire name is not this
+	 * one: `Password\Check::MinLength` is not a check a text field makes.
+	 */
+	public function is(Check|string $check): bool
+	{
+		return $check instanceof Check ? $this->code === $check : $this->name === $check;
+	}
+
+	/**
+	 * Runs the check and reports it, carrying the check and bound through so the caller does
 	 * not have to know them.
 	 */
 	public function against(mixed $value): ConstraintValidationResult
@@ -69,9 +81,9 @@ final readonly class Constraint
 		$bound = $this->boundFor === null ? $this->bound : ($this->boundFor)($value);
 
 		return match (($this->check)($value)) {
-			true => ConstraintValidationResult::pass($this->name, $this->part, $bound),
-			false => ConstraintValidationResult::fail($this->name, $this->part, $bound),
-			default => ConstraintValidationResult::skip($this->name, $this->part, $bound),
+			true => ConstraintValidationResult::pass($this->code, $bound),
+			false => ConstraintValidationResult::fail($this->code, $bound),
+			default => ConstraintValidationResult::skip($this->code, $bound),
 		};
 	}
 
@@ -85,7 +97,7 @@ final readonly class Constraint
 	 */
 	public function skipped(): ConstraintValidationResult
 	{
-		return ConstraintValidationResult::skip($this->name, $this->part, $this->bound);
+		return ConstraintValidationResult::skip($this->code, $this->bound);
 	}
 
 	/**
@@ -97,6 +109,6 @@ final readonly class Constraint
 	 */
 	public function pending(): ConstraintValidationResult
 	{
-		return ConstraintValidationResult::pending($this->name, $this->part, $this->bound);
+		return ConstraintValidationResult::pending($this->code, $this->bound);
 	}
 }

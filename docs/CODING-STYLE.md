@@ -152,7 +152,7 @@ method* either takes an argument, or computes an answer that is not simply the o
 ```php
 $value->isEmpty()                 // a predicate
 $results->getFailed()             // returns a new result holding only the failures
-$resolved->forConstraint('minLength') // a lookup
+$resolved->forConstraint(Text\Check::MinLength) // a lookup
 $card->determineToday()           // goes and asks a clock
 ```
 
@@ -177,7 +177,7 @@ different things, and `Collection\Result` and `Collection\Item` are the proof, b
 constraint name and the other a field name while being held together. It also chains legibly:
 
 ```php
-$schemaResult->forField('venue')->forConstraint('postalCodeFormat')->bound
+$schemaResult->forField('venue')->forConstraint(Address\Check::PostalCodeFormat)->bound
 ```
 
 `named()` is the exception, and deliberately so: it hands back a *definition* rather than a verdict

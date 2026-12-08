@@ -241,7 +241,7 @@ $money = $schema->createMoneyField('cost', ['AUD' => 2, 'USD' => 2])
 
 // The bound reported is the one that applied to the currency actually submitted.
 $money->validate((object) ['currency' => 'USD', 'amount' => '5.00'])
-    ->constraints->named('minAmount')->bound;   // '7.00'
+    ->constraints->named(Money\Check::MinAmount)->bound;   // '7.00'
 ```
 
 Without that, a field allowing more than one currency could say a value was too small but not what

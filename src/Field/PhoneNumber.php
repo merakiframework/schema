@@ -137,11 +137,11 @@ final readonly class PhoneNumber extends AtomicField
 			// A country chosen with nothing typed yet is the ordinary half-filled form, so the
 			// part is named rather than the whole value being called unreadable. The country has
 			// no counterpart here: a number cannot be read without one, so the value refuses it.
-			new Constraint('numberRequired', $this->hasANumber(...), true, PhoneNumber\Part::Number),
+			new Constraint(PhoneNumber\Check::NumberRequired, $this->hasANumber(...), true),
 			// A number cannot be read without one, so everything below depends on it.
-			new Constraint('countryRequired', $this->namesACountry(...), true, PhoneNumber\Part::Country),
-			new Constraint('allowedCountries', $this->isFromAnAllowedCountry(...), $this->allowedCountries, PhoneNumber\Part::Country),
-			new Constraint('numberType', $this->isAnAllowedType(...), $this->numberType->value, PhoneNumber\Part::Number),
+			new Constraint(PhoneNumber\Check::CountryRequired, $this->namesACountry(...), true),
+			new Constraint(PhoneNumber\Check::AllowedCountries, $this->isFromAnAllowedCountry(...), $this->allowedCountries),
+			new Constraint(PhoneNumber\Check::NumberType, $this->isAnAllowedType(...), $this->numberType->value),
 		);
 	}
 

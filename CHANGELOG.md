@@ -10,6 +10,39 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A constraint is named by a case of its field's enum
+
+`7f058d5d` · 2026-12-08
+
+Every field names what it checks with an enum of its own implementing Field\Check, the way it
+names its parts. The case's value is the name a verdict was always reported under, so a language
+pack, a resolution document and a stored rule see nothing change; code naming a constraint gets
+completion, and a misspelling no longer reads as a check the field does not make.
+
+The part a check concerns moves onto the case, so Constraint takes Check $code and loses its part
+argument, and its name and part are read from the case — known before anything is validated, and
+the same wherever a constraint is built. ConstraintValidationResult carries the case too.
+forConstraint(), ConstraintResults::named() and Constraint\Set::named() take a case or a wire
+name, through one is() on the constraint and its verdict: a case matches by identity, so another
+field's check sharing the wire name is not this one.
+
+### A record with nothing in it was not submitted
+
+`8034298a` · 2026-12-08
+
+{} or a record whose every part is null now says what null says. A JSON client sending an
+untouched address either way was told "this is not an address" where it should have been told
+"this is required", an optional field failed for being left alone, and a prefill or default lost
+to it. A form port never hit it, because it drops a blank record before the core sees it.
+
+The field says what counts as nothing, with Field::treatsAsAbsent(), implemented once in
+Field\Definition: every key one of its parts and every value null. A key the value does not have,
+a part sent as '', a value object, and anything sent to a field without parts are never nothing.
+rawFor() and sourceOf() ask it, so the default stands in; the schema's precedence asks it through
+one function shared by the field loop and the rules, so a prefill stands in too and a rule sees
+it. A default with nothing in it is refused where it is written. The result still echoes what was
+sent.
+
 ### A rule about an amount, an expiry or a size compares it as one
 
 `1d9b45a2` · 2026-12-08

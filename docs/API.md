@@ -40,7 +40,7 @@ A change to one is a change to all three, and naming them separately is what mak
 | --- | --- | --- |
 | **Definition** | How does an author declare it? | `->minLengthOf(3)` |
 | **Rule** | How does a scope reference it? | `#/fields/bio/minLength` |
-| **Resolved** | How does it come back? | `$field->constraints->named('minLength')` |
+| **Resolved** | How does it come back? | `$field->constraints->named(Text\Check::MinLength)`, reported as `minLength` |
 
 The three names line up on purpose: `minLengthOf()` sets `$minLength` and reports under
 `minLength`. Knowing one tells you the other two.
@@ -570,7 +570,7 @@ $field->getFailedConstraints()->getFirst();
 
 // when you need more
 $field->constraints->allPassed();
-$field->constraints->named('minLength');
+$field->constraints->named(Text\Check::MinLength);
 foreach ($field->constraints as $verdict) { ... }
 ```
 
@@ -793,8 +793,8 @@ three exists.
 `string | int | float | bool | list<string> | null`, and never a domain object.
 
 ```php
-$field->constraints->named('minLength')->bound;   // 3, not a wrapper
-$field->constraints->named('from')->bound;        // '2026-01-01', not a LocalDate
+$field->constraints->named(Text\Check::MinLength)->bound;   // 3, not a wrapper
+$field->constraints->named(Date\Check::From)->bound;        // '2026-01-01', not a LocalDate
 ```
 
 A bound is the thing a message interpolates, and interpolating a `LocalDate` means a consumer

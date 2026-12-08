@@ -171,7 +171,7 @@ final readonly class Slot extends AtomicField
 			// question that has a different answer tomorrow, and put a query in the middle of
 			// building a schema.
 			new Constraint(
-				'available',
+				Slot\Check::Available,
 				$this->isAvailable(...),
 				(string) $this->source->id,
 				timeRelative: true,
