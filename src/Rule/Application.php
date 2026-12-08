@@ -31,7 +31,8 @@ use Meraki\Schema\Rule;
 final class Application
 {
 	/**
-	 * @param array<string, mixed> $given what was submitted, under each field's name
+	 * @param array<string, mixed> $given each field's value under its name — what was submitted, else
+	 *        its prefill — for the conditions to read; a field's authored default stands in for null
 	 * @return array{Field\Set, list<AppliedOutcome>} the fields as the rules left them, and why
 	 */
 	public static function of(Set $rules, Field\Set $fields, array $given): array

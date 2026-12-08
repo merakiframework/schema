@@ -10,6 +10,14 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Check documents against the format's main branch
+
+`998adffc` · 2026-12-07
+
+schema-spec#1 is merged, so the lock moves from that pull request's head to
+the merge on main. The definition is the same; only where it comes from
+changes.
+
 ### Say what required, optional and ignored each mean
 
 `3ccfa707` · 2026-12-07

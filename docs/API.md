@@ -606,6 +606,10 @@ for this request and never written into the schema. Precedence is submitted, the
 the default — and `$field->source` says which won, so a form can mark a prefilled field differently
 from one the user typed into.
 
+Rules follow the same precedence. A rule asking about a field sees the value that field will be
+judged on, so a prefilled choice switches a rule on before anything is submitted: a returning
+customer whose saved contact method is email is not shown the phone field at all.
+
 `1.x` had `prefill()`, which wrote the values onto the fields. A schema shared across requests
 handed one user's details to the next.
 
