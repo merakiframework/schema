@@ -226,7 +226,7 @@ final class Definition implements \JsonSerializable
 		// carry the definition only, and rules change that. A rule asks about the value the field
 		// will be judged on, so it sees a prefill where nothing was submitted; the resolver lets
 		// the authored default stand in where there is neither.
-		$applied = $working->applyRules(self::standingOn($given, $prefilled));
+		$applied = $working->applyRules($working->standingOn($given, $prefilled));
 
 		/** @var array<string, list<AppliedOutcome>> $byField */
 		$byField = [];
@@ -251,12 +251,9 @@ final class Definition implements \JsonSerializable
 			// Submitted beats prefilled, and a rule that ignores the field discards both: the
 			// point of ignoring is that nothing was meant for this field on this request, and a
 			// prefill standing in would quietly undo that.
-			[$value, $source] = match (true) {
-				$ignored => [null, ValueSource::None],
-				($given[$name] ?? null) !== null => [$given[$name], ValueSource::Submitted],
-				($prefilled[$name] ?? null) !== null => [$prefilled[$name], ValueSource::Prefilled],
-				default => [null, ValueSource::None],
-			};
+			[$value, $source] = $ignored
+				? [null, ValueSource::None]
+				: self::standing($field, $given[$name] ?? null, $prefilled[$name] ?? null);
 
 			// The field settles Default from here: only it knows whether it has one.
 			$result = $each($field, $value, $outcomes, $source);
@@ -324,13 +321,32 @@ final class Definition implements \JsonSerializable
 	 * @param array<string, mixed> $prefilled
 	 * @return array<string, mixed>
 	 */
-	private static function standingOn(array $given, array $prefilled): array
+	private function standingOn(array $given, array $prefilled): array
 	{
-		foreach ($prefilled as $name => $value) {
-			$given[$name] ??= $value;
+		foreach ($this->fields as $field) {
+			$name = (string) $field->name;
+			[$given[$name]] = self::standing($field, $given[$name] ?? null, $prefilled[$name] ?? null);
 		}
 
 		return $given;
+	}
+
+	/**
+	 * What one field stands on before its default, and where that came from.
+	 *
+	 * The field says what counts as nothing, so a record with no part in it gives way to a prefill
+	 * the way `null` does. Where nothing stands in, what was sent still reaches the field, so the
+	 * result echoes it.
+	 *
+	 * @return array{mixed, ValueSource}
+	 */
+	private static function standing(Field $field, mixed $given, mixed $prefilled): array
+	{
+		return match (true) {
+			!$field->treatsAsAbsent($given) => [$given, ValueSource::Submitted],
+			!$field->treatsAsAbsent($prefilled) => [$prefilled, ValueSource::Prefilled],
+			default => [$given, ValueSource::None],
+		};
 	}
 
 	/**

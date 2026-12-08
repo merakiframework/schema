@@ -127,10 +127,10 @@ final class PhoneNumberTest extends FieldTestCase
 			'a list' => [[]],
 			'not a record at all' => [12345],
 
-			// A record, and still not a number and a country.
+			// A record, and still not a number and a country. One with nothing in it is not
+			// here: it was not submitted at all — see EmptyRecordTest.
 			'an empty country' => [(object) ['number' => '0411 222 333', 'country' => '']],
 			'an empty number' => [(object) ['number' => '', 'country' => 'AU']],
-			'neither' => [(object) []],
 		];
 	}
 

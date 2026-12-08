@@ -41,7 +41,8 @@ trait Definition
 	 *
 	 * - **It never receives `null`.** Absence is settled before it runs — no input and no default
 	 *   means there is nothing to read, so the field is skipped or reported missing without this
-	 *   being called.
+	 *   being called. A record of the field's parts with none of them in it is absence too — see
+	 *   {@see self::treatsAsAbsent()}.
 	 * - **It returns a value, or raises {@see MalformedValue}.** There is no `null`, and no
 	 *   try/catch for a field author to write: who absorbs the refusal is decided by the
 	 *   lifecycle, below.
@@ -299,11 +300,54 @@ trait Definition
 	 * this one turned it into `null`, so a rule resolving `#/fields/lines/value` and the result
 	 * for that same field reported different things about the same request.
 	 *
+	 * "Nothing" is {@see self::treatsAsAbsent()}'s to say, so a record with no part in it reaches
+	 * neither {@see self::parse()} nor a rule: the default stands in for it exactly as it does for
+	 * `null`.
+	 *
 	 * @see self::absentValue() for the one part a field is allowed to vary
 	 */
 	final protected function rawFor(mixed $given): mixed
 	{
-		return $given ?? $this->defaultValue ?? $this->absentValue();
+		return $this->treatsAsAbsent($given) ? ($this->defaultValue ?? $this->absentValue()) : $given;
+	}
+
+	/**
+	 * `null`, or a record of this field's parts with none of them in it.
+	 *
+	 * A JSON client serialising an untouched address sends `{}` or every part `null`, and that
+	 * says what `null` says. Read as an attempt instead, a required field reported "this is not an
+	 * address" rather than "this is required", an optional one failed for being left alone, and a
+	 * prefill lost to it.
+	 *
+	 * Only `null` counts as a part left out. A part sent as `''` or `[]` was sent — a decision
+	 * somebody made — so a record holding one is read, and that part reported on. Nor is a key the
+	 * value does not have ever nothing, however empty: that is the mapping onto the record going
+	 * wrong, and a form left alone is not where to hide it. A value object is never nothing either.
+	 */
+	final public function treatsAsAbsent(mixed $given): bool
+	{
+		if ($given === null) {
+			return true;
+		}
+
+		if ($given instanceof ParsedValue) {
+			return false;
+		}
+
+		$record = self::recordIn($given);
+		$names = ValueClass::partNamesOf($this);
+
+		if ($record === null || $names === []) {
+			return false;
+		}
+
+		foreach ($record as $key => $part) {
+			if ($part !== null || !in_array($key, $names, true)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -335,7 +379,7 @@ trait Definition
 	 */
 	protected function sourceOf(mixed $given, ValueSource $givenAs): ValueSource
 	{
-		if ($given !== null) {
+		if (!$this->treatsAsAbsent($given)) {
 			return $givenAs;
 		}
 
@@ -455,6 +499,12 @@ trait Definition
 		// No default is not an invalid one.
 		if ($this->defaultValue === null) {
 			return;
+		}
+
+		// A record with no part in it is, though. It reads as nothing submitted, so the field
+		// would have no default while appearing to have one.
+		if ($this->treatsAsAbsent($this->defaultValue)) {
+			throw InvalidDefault::saysNothing((string) $this->name);
 		}
 
 		// Not absorbed, unlike the request path. An author can act on *why* their default is

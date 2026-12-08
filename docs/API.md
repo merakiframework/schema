@@ -623,6 +623,11 @@ for this request and never written into the schema. Precedence is submitted, the
 the default — and `$field->source` says which won, so a form can mark a prefilled field differently
 from one the user typed into.
 
+A record with no part in it — `{}`, or every part `null` — was not submitted, so it gives way the way
+`null` does. The field says what counts as nothing, with `$field->treatsAsAbsent($given)`, and the
+result still echoes what was sent as `$given`. A default with no part in it is refused where it is
+written, since it would stand in for nothing with nothing.
+
 Rules follow the same precedence. A rule asking about a field sees the value that field will be
 judged on, so a prefilled choice switches a rule on before anything is submitted: a returning
 customer whose saved contact method is email is not shown the phone field at all.
