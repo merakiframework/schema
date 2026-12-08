@@ -10,6 +10,26 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A rule about an amount, an expiry or a size compares it as one
+
+`1d9b45a2` · 2026-12-08
+
+A part scope resolves to what the value holds in that part, and three parts held something a
+rule could not compare: money's amount was a BigDecimal, a card's expiry a LocalDate and a
+file's size an int. Equality asked an object that is not this library's and got false, and the
+ordered matchers need a Comparable, so isAtLeast(10) of an amount was accepted where it was
+written and never fired (B11).
+
+Each part now says what it is compared as, with Field\Part::orderedAs(). Money\Amount,
+CreditCard\Expiry and File\Size implement Field\OrderedPart: they know their own equality and
+order, and read a rule's expectation the way the value reads input, so '2026-09' is the last
+day of the month for a rule as it is for a card. parts() hands a rule those types; the value's
+own properties keep theirs, and a document writes each part as it did.
+
+Two rules that could still never fire are refused where they are added: an ordered matcher of
+a part with no order (a currency, a postcode), and an expectation an ordered part could never
+hold (isAtLeast('ten') of an amount).
+
 ### Each part of a value is required, optional or ignored
 
 `29658121` · 2026-12-08

@@ -148,6 +148,16 @@ interface Field extends \JsonSerializable
 	public function resolvedValueFor(mixed $given): ?Field\ParsedValue;
 
 	/**
+	 * Whether what was handed over says nothing was submitted: `null`, or a record of this field's
+	 * parts with none of them in it.
+	 *
+	 * The field says, because only the field knows its parts. A schema asks before it chooses
+	 * between what was submitted and the prefill, so an empty record gives way to a prefill the
+	 * way `null` does, and a rule sees what the field will be judged on.
+	 */
+	public function treatsAsAbsent(mixed $given): bool;
+
+	/**
 	 * The checks this field makes, each carrying the name it reports under, the part of a
 	 * structured value it concerns, and the bound a message needs.
 	 *

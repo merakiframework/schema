@@ -76,8 +76,8 @@ final class MoneyTest extends FieldTestCase
 			'a string' => ['AUD 12.50'],
 			'a list' => [[]],
 
-			// A record, and still not money.
-			'neither half' => [(object) []],
+			// A record, and still not money. One with nothing in it is not here: it was not
+			// submitted at all — see EmptyRecordTest.
 			'an amount that is not a number' => [(object) ['currency' => 'AUD', 'amount' => 'abc']],
 			'a currency that is not three letters' => [(object) ['currency' => 'AUSD', 'amount' => '1.00']],
 			// Sent and holding nothing is not the same as not sent: `''` was a decision somebody

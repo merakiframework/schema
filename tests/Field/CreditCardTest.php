@@ -108,14 +108,14 @@ final class CreditCardTest extends FieldTestCase
 	}
 
 	#[Test]
-	public function a_card_with_nothing_in_it_could_not_be_read_as_a_card(): void
+	public function a_card_with_nothing_in_it_was_not_submitted(): void
 	{
-		// A composite with no parts at all is not a half-filled one; it is not one. So it fails the
-		// shape rather than every required part in turn, which says the real thing once instead of
-		// three times.
+		// A record with no part in it is not a half-filled card; it is no card. So it is missing
+		// rather than failing every required part in turn, which says the real thing once instead
+		// of three times — and an optional card left alone is skipped. See EmptyRecordTest.
 		$result = $this->createField()->validate((object) []);
 
-		$this->assertShapeFailed($result);
+		$this->assertTrue($result->wasMissing());
 		$this->assertConstraintValidationResultSkipped('numberFormat', $result);
 	}
 
@@ -124,7 +124,8 @@ final class CreditCardTest extends FieldTestCase
 	{
 		// Stronger than it used to be. This asserted that an empty Value read the same way as an
 		// empty submission; now there is no empty Value to read, because the invariant moved into
-		// the constructor. Both routes still agree — they agree by refusing.
+		// the constructor. Both routes still agree — an empty submission is no card, and neither
+		// is an empty Value.
 		$this->assertShapeFailed($this->createField()->validate((object) []));
 
 		$this->expectException(MalformedValue::class);

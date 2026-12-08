@@ -11,6 +11,10 @@ On any one request, a field is exactly one of three things:
 Required and optional are about **what must be given**. Ignored is about **whether anything is
 wanted at all**. That is why ignoring does not care whether the field is required or optional.
 
+**Nothing** is `null`, or — for a value made of parts — a record with none of them in it: `{}`, or
+every part `null`. A JSON client that sends an untouched address either way has given nothing, and
+a prefill or the default stands in for it as it would for `null`. A part sent as `''` was given.
+
 ## Required
 
 Something must be given, and it must pass the field's shape and every constraint. Every field

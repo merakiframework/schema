@@ -33,6 +33,7 @@ interface Field
     public function resolve(mixed $given, array $appliedOutcomes = [], ValueSource $givenAs = ValueSource::Submitted): AggregatedValidationResult;
     public function validate(mixed $given, array $appliedOutcomes = [], ValueSource $givenAs = ValueSource::Submitted, PrefillPolicy $policy = PrefillPolicy::Checked): AggregatedValidationResult;
     public function resolvedValueFor(mixed $given): mixed;
+    public function treatsAsAbsent(mixed $given): bool;
 }
 ```
 
@@ -352,9 +353,10 @@ skip it, because it is not one.
 `AtomicField::resolve()` and `validate()` impose an order, and that is the whole reason the core
 owns them:
 
-1. **Settle absence.** `$given`, or the authored default when nothing was submitted. If there is
-   nothing at all: shape *skipped* when the field is optional, shape *missing* when it is not, and
-   every constraint skipped.
+1. **Settle absence.** `$given`, or the authored default when nothing was submitted — `null`, or a
+   record of the field's parts with none of them in it, which `Definition::treatsAsAbsent()` decides
+   for every field. If there is nothing at all: shape *skipped* when the field is optional, shape
+   *missing* when it is not, and every constraint skipped.
 2. **Read it once.** `parse()` runs exactly once per resolution. If it raises `MalformedValue`: shape
    *unreadable*, every constraint skipped.
 3. **Check the constraints** against the parsed value.

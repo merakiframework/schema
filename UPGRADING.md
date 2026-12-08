@@ -586,6 +586,29 @@ still hold a `BigDecimal`, a `LocalDate` and an `int`. A document writes each pa
 order; if it does, return a class implementing `Field\OrderedPart`, and hand that type from your
 value's `parts()`.
 
+### A record with nothing in it was not submitted
+
+`{}`, or a record whose every part is `null`, now says what `null` says. A JSON client that sends
+an untouched address either way used to get "this is not an address" where it should have got
+"this is required", an optional field failed for being left alone, and a prefill or default lost
+to it.
+
+| Sent for a money field | Was | Is |
+| --- | --- | --- |
+| `{}` or `{currency: null, amount: null}`, required | unreadable | missing |
+| the same, optional | unreadable, so the field failed | skipped, so it passes |
+| the same, with a prefill | the prefill lost | the prefill stands in, and a rule sees it |
+| `{currency: 'AUD', amount: ''}` | unreadable | unchanged — `''` was sent |
+
+The result still echoes what was sent as `$given`. Only a value made of parts is affected; `{}`
+sent to a text field is unreadable, as before.
+
+**A default with no part in it is refused** where it is written, with `InvalidDefault`: it would
+stand in for nothing with nothing.
+
+**If you implement `Field` directly,** add `treatsAsAbsent(mixed $given): bool`. A field that uses
+`Field\Definition` has it already.
+
 ### Rules
 
 Rules are built as values and then added, instead of being declared inline through a closure
