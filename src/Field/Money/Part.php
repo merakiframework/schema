@@ -27,4 +27,12 @@ enum Part: string implements Field\Part
 	{
 		return true;
 	}
+
+	/**
+	 * The amount, as an {@see Amount}; a currency is a code, which has no order.
+	 */
+	public function orderedAs(): ?string
+	{
+		return $this === self::Amount ? Amount::class : null;
+	}
 }

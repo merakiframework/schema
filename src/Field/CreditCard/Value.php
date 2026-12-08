@@ -9,7 +9,6 @@ use Meraki\Schema\Field\HasParts;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
 use Meraki\Schema\Field\Part as FieldPart;
-use Brick\DateTime\DateTimeException;
 use Brick\DateTime\LocalDate;
 use SensitiveParameter;
 
@@ -104,7 +103,7 @@ final readonly class Value implements ParsedValue, HasParts
 		// grouping people type it in is a display convention rather than part of the number.
 		$this->number = $number === null ? null : preg_replace('/\s+/', '', $number);
 		$expiry = $text('expiry');
-		$this->expiry = $expiry === null ? null : self::readExpiry($expiry);
+		$this->expiry = $expiry === null ? null : Expiry::tryFrom($expiry)?->date;
 
 		if ($expiry !== null && $this->expiry === null) {
 			throw MalformedValue::of(self::class, sprintf('"%s" is not an expiry date', $expiry));
@@ -163,39 +162,6 @@ final readonly class Value implements ParsedValue, HasParts
 	}
 
 	/**
-	 * The last day of the stated month, or `null` when there is no month to read.
-	 *
-	 * The last day rather than the first because a card expiring in `2026-09` is good until the end
-	 * of September. Taking the first would reject a valid card for up to thirty days.
-	 *
-	 * Either spelling is read: `YYYY-MM`, which is what `<input type="month">` submits, or a full
-	 * date. Anything else is `null` — unreadable input is something to report rather than raise
-	 * about, because this runs on what a stranger typed.
-	 */
-	private static function readExpiry(?string $expiry): ?LocalDate
-	{
-		if ($expiry === null) {
-			return null;
-		}
-
-		if (preg_match('/^(\d{4})-(\d{2})$/', $expiry, $parts) === 1) {
-			try {
-				return LocalDate::of((int) $parts[1], (int) $parts[2], 1)->withDay(1)->plusMonths(1)->minusDays(1);
-			} catch (DateTimeException) {
-				return null;
-			}
-		}
-
-		try {
-			return LocalDate::parse($expiry);
-		} catch (DateTimeException) {
-			return null;
-		}
-	}
-
-
-
-	/**
 	 * The last four digits, which is the most of a card number anything should ever show.
 	 */
 	public function lastFourDigits(): ?string
@@ -222,13 +188,16 @@ final readonly class Value implements ParsedValue, HasParts
 	}
 
 	/**
+	 * The expiry as an {@see Expiry}, which a rule can compare and order; a bare `LocalDate` it
+	 * could do neither with. {@see self::$expiry} is still the `LocalDate`.
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function parts(): array
 	{
 		return [
 			'number' => $this->number,
-			'expiry' => $this->expiry,
+			'expiry' => $this->expiry === null ? null : new Expiry($this->expiry),
 			'name' => $this->name,
 			'security_code' => $this->securityCode,
 		];

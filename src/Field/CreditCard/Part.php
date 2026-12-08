@@ -30,4 +30,12 @@ enum Part: string implements Field\Part
 	{
 		return $this === self::Number || $this === self::Expiry;
 	}
+
+	/**
+	 * The expiry, as an {@see Expiry}; the rest is text, which has no order.
+	 */
+	public function orderedAs(): ?string
+	{
+		return $this === self::Expiry ? Expiry::class : null;
+	}
 }

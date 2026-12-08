@@ -834,6 +834,25 @@ Scope::parse('#/fields/billing/value/postal_code');    // the same scope, read f
 A path names its part as text, so a misspelt one is refused where the rule is added rather than
 when it is written.
 
+**A part is compared in its own terms.** Three parts have an order, and say what they are
+compared as with `Field\Part::orderedAs()`: money's amount is a `Money\Amount`, a card's expiry a
+`CreditCard\Expiry` and a file's size a `File\Size`. A rule's expectation is read into the same
+type, so like is compared with like:
+
+```php
+$schema->when(PartScope::of('price', Money\Part::Amount))->isAtLeast(10);        // 12.50 holds
+$schema->when(PartScope::of('card', CreditCard\Part::Expiry))->equals('2026-09');  // the month's last day
+$schema->when(PartScope::of('upload', File\Part::Size))->isAtMost(1048576);
+```
+
+`$value->parts()` hands a rule those types. The value's own properties — `$money->amount`,
+`$card->expiry`, `$file->size` — stay a `BigDecimal`, a `LocalDate` and an `int`.
+
+Every other part is text. It is compared as written, after the value reads it the way it reads
+input (`QLD` is `AU-QLD`), and it has no order. So two rules that could never fire are refused
+where they are added: an ordered matcher of a part with no order, `isAtLeast('AUD')` of a
+currency, and an expectation an ordered part could never hold, `isAtLeast('ten')` of an amount.
+
 ### Writing a rule
 
 ```php

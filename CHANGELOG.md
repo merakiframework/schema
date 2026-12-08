@@ -10,6 +10,36 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Each part of a value is required, optional or ignored
+
+`29658121` · 2026-12-08
+
+A field could be required, optional or ignored; its parts could not. Which parts an
+address used came from the country's format, an author could only lower that with
+minPrecisionOf(), and a part the country had no place for failed one of four …Used
+constraints. A form that hides a box when the country changes still posts whatever was
+left in it, so somebody was told to fix a box they could no longer see, and an
+Australian form had no way to ask for a dependent locality at all.
+
+Each part now takes the three words a field has. An essential part (Part::isEssential())
+is always required: an address's country, a card's number and expiry, and every part of
+money, a phone number and a file. Otherwise a rule, then the author
+(makePartRequired(), makePartOptional(), ignorePart()), then the kind of value decides:
+for an address the country's format, where a part it requires is required, a part it has
+a place for is optional and any other is ignored; for a card, the name and the security
+code are optional. An ignored part is thrown away before the value is read, so it is
+judged on nothing, even when it could not have been read.
+
+What was said is held in Field\PartPresence, which hands each part back as a case
+because PHP cannot key an array by one. It is a Field\KeyedMap, so a rule's change to it
+is a merge patch of the parts it names and two rules about different parts both apply.
+
+The four …Used constraints are gone. dependentLocalityRequired and securityCodeRequired
+are new, and nameRequired only fails where the author made the name required. A
+resolution entry says how present each part was under `parts`, null while it waits on a
+country, and a definition writes `partPresence`. The spec pin moves to the schema-spec
+main that describes both.
+
 ### Two rules changing one map both take effect
 
 `ed988309` · 2026-12-08

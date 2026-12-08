@@ -212,13 +212,16 @@ final readonly class Value implements ParsedValue, HasParts, Comparable
 	}
 
 	/**
+	 * The amount as an {@see Amount}, which a rule can compare and order; a bare `BigDecimal` it
+	 * could do neither with. {@see self::$amount} is still the `BigDecimal`.
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function parts(): array
 	{
 		return [
 			'currency' => $this->currency,
-			'amount' => $this->amount,
+			'amount' => $this->amount === null ? null : new Amount($this->amount),
 		];
 	}
 

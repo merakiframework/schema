@@ -29,4 +29,12 @@ enum Part: string implements Field\Part
 	{
 		return true;
 	}
+
+	/**
+	 * The size, as a {@see Size}; a name and a type are text, which has no order.
+	 */
+	public function orderedAs(): ?string
+	{
+		return $this === self::Size ? Size::class : null;
+	}
 }

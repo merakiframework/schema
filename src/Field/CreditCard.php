@@ -5,6 +5,7 @@ namespace Meraki\Schema\Field;
 
 use Meraki\Schema\AtomicField;
 use Meraki\Schema\Exception\InvalidConfiguration;
+use Meraki\Schema\Field\CreditCard\Expiry;
 use Meraki\Schema\Field\CreditCard\Value;
 use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\FieldName;
@@ -226,7 +227,7 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 		unset($parts['number'], $parts['security_code']);
 
 		return (object) array_map(
-			static fn(mixed $part): mixed => $part instanceof LocalDate ? (string) $part : $part,
+			static fn(mixed $part): mixed => $part instanceof Expiry ? (string) $part : $part,
 			$parts,
 		);
 	}

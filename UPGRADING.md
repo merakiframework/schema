@@ -552,6 +552,40 @@ kind of value at all without the part, which makes the part always required.
 **Language packs** drop `localityUsed`, `dependentLocalityUsed`, `subdivisionUsed` and
 `postalCodeUsed`, and gain `dependentLocalityRequired` and `securityCodeRequired`.
 
+### A rule about an amount, an expiry or a size compares it as one
+
+A rule about money's amount, a card's expiry or a file's size was accepted and never held, because
+the part was a bare `BigDecimal`, `LocalDate` or `int` and the rule compared it with what was
+written. Each is now handed to a rule as a type that knows its own equality and order, and the
+rule's expectation is read into the same type:
+
+```php
+$schema->when(PartScope::of('price', Money\Part::Amount))->isAtLeast(10);        // 12.50 holds now
+$schema->when(PartScope::of('card', CreditCard\Part::Expiry))->equals('2026-09');  // the month's last day
+$schema->when(PartScope::of('upload', File\Part::Size))->isAtMost(1048576);
+```
+
+| Was | Is |
+| --- | --- |
+| `$money->parts()['amount']` is a `BigDecimal` | a `Money\Amount` |
+| `$card->parts()['expiry']` is a `LocalDate` | a `CreditCard\Expiry` |
+| `$file->parts()['size']` is an `int` | a `File\Size` |
+
+The value's own properties are unchanged: `$money->amount`, `$card->expiry` and `$file->size`
+still hold a `BigDecimal`, a `LocalDate` and an `int`. A document writes each part as it did.
+
+**Two rules that could never fire are now refused where they are added**, with `InvalidRule`:
+
+- `isAtLeast()`, `isAtMost()`, `isGreaterThan()`, `isLessThan()` or `isBetween()` of a part with
+  no order. Only the three above have one: a currency, a postcode or a name is text. Such a rule
+  used to be accepted and never hold.
+- An expectation an ordered part could never hold: `isAtLeast('ten')` of an amount,
+  `equals('2026-13')` of an expiry.
+
+**If you wrote a `Field\Part` enum, give it `orderedAs()`.** Return `null` unless the part has an
+order; if it does, return a class implementing `Field\OrderedPart`, and hand that type from your
+value's `parts()`.
+
 ### Rules
 
 Rules are built as values and then added, instead of being declared inline through a closure

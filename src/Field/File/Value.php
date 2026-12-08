@@ -132,6 +132,9 @@ final readonly class Value implements ParsedValue, HasParts
 	}
 
 	/**
+	 * The size as a {@see Size}, which a rule can order; a bare `int` it could only test for
+	 * equality. {@see self::$size} is still the `int`.
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function parts(): array
@@ -139,7 +142,7 @@ final readonly class Value implements ParsedValue, HasParts
 		return [
 			'name' => $this->name,
 			'type' => $this->type,
-			'size' => $this->size,
+			'size' => new Size($this->size),
 		];
 	}
 
