@@ -337,6 +337,23 @@ knowing if you build scopes dynamically.
 
 ## Recently fixed
 
+### B11 — a rule about an amount, an expiry or a size never held
+
+**Fixed before `2.0.0`.** A part scope resolves to what the value holds in that part, and three
+parts held something a rule could not compare: money's amount was a `BigDecimal`, a card's
+expiry a `LocalDate`, and a file's size an `int`. Equality asked an object that is not this
+library's and got `false`, and the ordered matchers need a `Comparison\Comparable`, so
+`when(PartScope::of('price', Money\Part::Amount))->isAtLeast(10)` was accepted where it was
+written and never fired.
+
+Each of the three is now handed to a rule as a type that knows its equality and order —
+`Money\Amount`, `CreditCard\Expiry`, `File\Size` — and the expectation is read into the same type.
+See [API.md](API.md#scopes).
+
+Two rules that could still never fire are now refused where they are added: an ordered matcher of
+a part with no order, such as a currency or a postcode, and an expectation an ordered part could
+never hold, such as `isAtLeast('ten')` of an amount.
+
 ### B10 — two rules changing one map undid each other
 
 **Fixed before `2.0.0`.** A rule stores what it changed rather than the field it was handed, so

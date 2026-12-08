@@ -260,7 +260,10 @@ Two optional interfaces:
   implementing [`Field\Part`](../src/Field/Part.php), using [`Field\NamesParts`](../src/Field/NamesParts.php),
   and return it from `partType()`. Each case's value is the key your record is submitted with.
   `isEssential()` says whether the value is that kind of value at all without the part; a
-  resolution reports an essential part as required.
+  resolution reports an essential part as required. `orderedAs()` is `null` unless the part has
+  an order. If it does, name a class implementing [`Field\OrderedPart`](../src/Field/OrderedPart.php)
+  and hand that type from `parts()`: a rule reads its expectation into it, so `isAtLeast()` of
+  the part compares like with like, and refuses an expectation it could never hold.
 - [`Field\HasPartPresence`](../src/Field/HasPartPresence.php) — on the *field*, if its author
   may make some parts required, optional or ignored. Hold what they said in a
   [`Field\PartPresence`](../src/Field/PartPresence.php) property named `partPresence` and answer

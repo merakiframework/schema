@@ -410,6 +410,35 @@ final class StructuredTypeTest extends TestCase
 	}
 
 	/**
+	 * A number, a date and a count of bytes have an order; a currency, a name and a postcode are
+	 * text, which has none here. The case says which, and what a rule compares the part as, so a
+	 * rule about an amount compares two amounts and `isAtLeast()` of a currency is refused where
+	 * it is written.
+	 */
+	#[Test]
+	public function only_an_amount_an_expiry_and_a_size_are_ordered(): void
+	{
+		$ordered = [];
+
+		foreach ([Field\Address\Part::class, Field\Money\Part::class, Field\PhoneNumber\Part::class, Field\CreditCard\Part::class, Field\File\Part::class] as $enum) {
+			foreach ($enum::cases() as $part) {
+				if ($part->orderedAs() !== null) {
+					$ordered[$part->name] = $part->orderedAs();
+				}
+			}
+		}
+
+		$this->assertSame(
+			[
+				'Amount' => Field\Money\Amount::class,
+				'Expiry' => Field\CreditCard\Expiry::class,
+				'Size' => Field\File\Size::class,
+			],
+			$ordered,
+		);
+	}
+
+	/**
 	 * A part without which the value is not that kind of value at all. Its presence is not the
 	 * author's to change, so it is always required: an address with no country describes no
 	 * place, and an amount with no currency is a number.

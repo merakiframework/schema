@@ -49,11 +49,13 @@ use Meraki\Schema\ValueScope;
  * {@see Field\ValueClass} — that is caught by {@see self::whyItCouldNeverHold()} at
  * {@see Definition::addRule()} rather than by nothing at all.
  *
- * For a {@see \Meraki\Schema\PartScope} the field's own class says nothing — a part resolves to
- * whatever the value put in it — with one exception the value *does* declare: a part held as a
- * **list** has no order either, and {@see Field\Part::isList()} names those without needing
- * a request. So `isAtLeast(3)` against an address's `street` is refused there too, and the message
- * points at the verbs a list does answer.
+ * For a {@see \Meraki\Schema\PartScope} the field's own class says nothing; the part does. A part
+ * with an order says what it is compared as ({@see Field\Part::orderedAs()}) — money's amount is a
+ * {@see Field\Money\Amount} — and the expectation is read into the same type, exactly as equality
+ * reads it. Any other part has no order, and a part held as a **list**
+ * ({@see Field\Part::isList()}) none either, so `isAtLeast()` against a currency or an address's
+ * `street` is refused where it is written, and the message points at the verbs that part does
+ * answer.
  */
 abstract class Ordered extends Comparison
 {
@@ -85,7 +87,9 @@ abstract class Ordered extends Comparison
 			return null;
 		}
 
-		$against = $this->readExpectation($expectation, $fields, $resolver);
+		// Read the way equality reads it, through the part for a part: `isAtLeast(10)` against
+		// money's amount is about an amount, and the part holds one.
+		$against = $this->expectationAgainst($expectation, $fields, $resolver);
 
 		return $against instanceof Comparable ? $value->compareTo($against) : null;
 	}
@@ -99,12 +103,24 @@ abstract class Ordered extends Comparison
 		if ($this->scope instanceof PartScope) {
 			$field = (new ScopeResolver($fields))->fieldFor($this->scope);
 
-			if ($field !== null && Field\ValueClass::partOf($field, $this->scope->part)?->isList() === true) {
+			$part = $field === null ? null : Field\ValueClass::partOf($field, $this->scope->part);
+
+			if ($part?->isList() === true) {
 				return sprintf(
 					'The rule asks where "%s" sits relative to %s, but that part holds a list of '
 					. 'entries, which has no order — so the comparison could never be true and the '
 					. 'rule would never fire. Ask contains(), matches(), equals(), isIn() or '
 					. 'isEmpty() of a list instead.',
+					(string) $this->scope,
+					self::describe($this->expected),
+				);
+			}
+
+			if ($part !== null && $part->orderedAs() === null) {
+				return sprintf(
+					'The rule asks where "%s" sits relative to %s, but that part has no order — so '
+					. 'the comparison could never be true and the rule would never fire. Ask '
+					. 'equals(), isIn(), contains() or matches() of it instead.',
 					(string) $this->scope,
 					self::describe($this->expected),
 				);

@@ -36,4 +36,12 @@ enum Part: string implements Field\Part
 	{
 		return $this === self::Country;
 	}
+
+	/**
+	 * None: every part of an address is text, or a list of it, and neither has an order here.
+	 */
+	public function orderedAs(): ?string
+	{
+		return null;
+	}
 }

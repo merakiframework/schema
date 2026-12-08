@@ -356,16 +356,19 @@ final class PartComparisonTest extends TestCase
 	}
 
 	#[Test]
-	public function an_ordered_question_about_an_ordinary_part_is_still_allowed(): void
+	public function an_ordered_question_about_a_text_part_is_refused_where_it_is_written(): void
 	{
-		// The refusal is about the list, not about parts. A postcode is one string.
+		// A postcode is one string, and text has no order here, so the rule could never fire.
+		// It used to be accepted and stay silent; see OrderedPartTest for the parts that do
+		// have an order.
 		$schema = $this->schema();
 		$note = $schema->fields->getByName(new FieldName('note'));
+
+		$this->expectException(InvalidArgumentException::class);
+		$this->expectExceptionMessageMatches('/that part has no order/');
 
 		$schema->addRule(
 			$schema->when(PartScope::of('billing', Address\Part::PostalCode))->isAtLeast('1000')->then($note->makeOptional()),
 		);
-
-		$this->assertCount(1, $schema->rules);
 	}
 }

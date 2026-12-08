@@ -41,6 +41,18 @@ interface Part extends BackedEnum
 	public function isEssential(): bool;
 
 	/**
+	 * What a rule compares this part as, when the part has an order — or null when it has none.
+	 *
+	 * Money's amount is a {@see Money\Amount}, so `isAtLeast(10)` compares two amounts; a card's
+	 * expiry and a file's size likewise. A part that is text — a currency, a name, a postcode —
+	 * has no order here, so `isAtLeast()` of one is refused where the rule is written, and it is
+	 * compared as written, through {@see HasParts::canonicalPartValue()}.
+	 *
+	 * @return class-string<OrderedPart>|null
+	 */
+	public function orderedAs(): ?string;
+
+	/**
 	 * Every case's value, in the order the cases are declared. {@see NamesParts} implements it.
 	 *
 	 * @return list<string>

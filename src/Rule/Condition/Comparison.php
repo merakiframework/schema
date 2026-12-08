@@ -140,8 +140,13 @@ abstract class Comparison implements Condition, Scoped
 	 * a subdivision needs its country to resolve, and the submitted value is the only thing that
 	 * has one. That is also why this happens at match time rather than when the rule is written —
 	 * with several countries allowed there is no single subdivision list to resolve against.
+	 *
+	 * A part with an order is the exception, because what it holds is declared by the part
+	 * ({@see Field\Part::orderedAs()}) rather than decided by the value: the expectation is read
+	 * into the same type, so `isAtLeast(10)` against money's amount compares two amounts. What
+	 * cannot be read so is compared as written, and holds for nothing.
 	 */
-	private function expectationAgainst(mixed $candidate, Field\Set $fields, ScopeResolver $resolver): mixed
+	final protected function expectationAgainst(mixed $candidate, Field\Set $fields, ScopeResolver $resolver): mixed
 	{
 		$expected = $this->readExpectation($candidate, $fields, $resolver);
 
@@ -153,7 +158,13 @@ abstract class Comparison implements Condition, Scoped
 
 		$part = $owner instanceof Field\HasParts ? $owner::partType()::tryFrom($this->scope->part) : null;
 
-		return $part === null ? $expected : $owner->canonicalPartValue($part, $expected);
+		if ($part === null) {
+			return $expected;
+		}
+
+		$ordered = $part->orderedAs();
+
+		return $ordered === null ? $owner->canonicalPartValue($part, $expected) : ($ordered::tryFrom($expected) ?? $expected);
 	}
 
 	/**
@@ -183,6 +194,10 @@ abstract class Comparison implements Condition, Scoped
 			return null;
 		}
 
+		if ($this->scope instanceof PartScope) {
+			return $this->whyThePartCouldNeverHoldIt($field, $this->scope);
+		}
+
 		foreach ($this->expectations() as $expectation) {
 			if (!$this->wouldBeParsed($expectation)) {
 				continue;
@@ -203,6 +218,40 @@ abstract class Comparison implements Condition, Scoped
 					'The rule compares "%s" against %s, which that field cannot hold — so the '
 					. 'comparison could never be true and the rule would never fire.',
 					(string) $this->scope,
+					self::describe($expectation),
+				);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Why a part with an order could never be what the rule compares it against.
+	 *
+	 * A part says what it holds without a request ({@see Field\Part::orderedAs()}), so
+	 * `isAtLeast('ten')` against money's amount is caught here rather than accepted and never
+	 * fired. A part that is text is compared as written and has no opinion: whether `'XYZ'` is a
+	 * currency this field allows is the request's question, not the rule's.
+	 */
+	private function whyThePartCouldNeverHoldIt(Field $field, PartScope $scope): ?string
+	{
+		$ordered = Field\ValueClass::partOf($field, $scope->part)?->orderedAs();
+
+		if ($ordered === null) {
+			return null;
+		}
+
+		foreach ($this->expectations() as $expectation) {
+			if ($expectation === null || $expectation instanceof Scope) {
+				continue;
+			}
+
+			if ($ordered::tryFrom($expectation) === null) {
+				return sprintf(
+					'The rule compares "%s" against %s, which that part cannot hold — so the '
+					. 'comparison could never be true and the rule would never fire.',
+					(string) $scope,
 					self::describe($expectation),
 				);
 			}

@@ -28,4 +28,12 @@ enum Part: string implements Field\Part
 	{
 		return true;
 	}
+
+	/**
+	 * None: a phone number and a country are not ranked.
+	 */
+	public function orderedAs(): ?string
+	{
+		return null;
+	}
 }
