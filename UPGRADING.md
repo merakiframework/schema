@@ -310,7 +310,7 @@ amount is gibberish", and could not mark anything, since no part was named.
 | Field | New constraints |
 | --- | --- |
 | `Money` | `currencyRequired`, `amountRequired` |
-| `CreditCard` | `numberRequired`, `expiryRequired`, `nameRequired` |
+| `CreditCard` | `numberRequired`, `expiryRequired`, and `nameRequired` and `securityCodeRequired` for a part the author made required |
 | `PhoneNumber` | `numberRequired` |
 
 **`CreditCard::expiryFormat` is gone.** An expiry that was given and cannot be read is now a
@@ -512,6 +512,46 @@ so a field type of your own gets the same behaviour.
 written then also lost the field's minimum and maximum amounts when it was read back, so the
 rule applied differently from the one you wrote.
 
+### Each part is required, optional or ignored
+
+A part of an address or a card is required, optional or ignored, the way a field is
+([REQUIRED-OPTIONAL-IGNORED.md](docs/REQUIRED-OPTIONAL-IGNORED.md#parts-of-a-value)). An ignored
+part is thrown away before the value is read, so it is judged on nothing, even when it could not
+have been read.
+
+```php
+$home = $schema->createAddressField('home', ['AU'])
+    ->makePartOptional(Address\Part::DependentLocality);   // Lake Macquarie, which AU has no place for
+
+$card = $schema->createCreditCardField('card')
+    ->makePartRequired(CreditCard\Part::SecurityCode);
+
+$home->presenceOf(Address\Part::PostalCode);              // Presence::Required, from Australia
+```
+
+| | before | now |
+| --- | --- | --- |
+| an address part the country has no place for | failed: `localityUsed`, `dependentLocalityUsed`, `subdivisionUsed`, `postalCodeUsed` | ignored: thrown away and judged on nothing. The four constraints are gone. |
+| a part the country has a place for and does not require | accepted | optional: the same |
+| asking for a part the country does not have | impossible | `makePartOptional()` or `makePartRequired()`, for every country or, in a rule on the address's country, for one |
+| a card's name | required | **optional**. `makePartRequired(CreditCard\Part::Name)` for the old behaviour. |
+| a card's security code | optional | optional, and can now be required (`securityCodeRequired`) or ignored |
+| the country, a card's number and expiry | required | required, and refused by all three withers |
+
+**If your cards need a name, say so.** `nameRequired` now fails only when the author made the
+name required, so a form that relied on it lets a card through without one.
+
+A resolution entry for a field with parts says how present each one is on that request, under
+`parts`: `"postal_code": "required"`, or `null` while it waits on a country nobody has picked. A
+definition writes what the author said under `partPresence`, and a rule's change to it is a JSON
+Merge Patch of the parts it names, like any other map.
+
+**If you wrote a `Field\Part` enum, give it `isEssential()`.** It says whether the value is that
+kind of value at all without the part, which makes the part always required.
+
+**Language packs** drop `localityUsed`, `dependentLocalityUsed`, `subdivisionUsed` and
+`postalCodeUsed`, and gain `dependentLocalityRequired` and `securityCodeRequired`.
+
 ### Rules
 
 Rules are built as values and then added, instead of being declared inline through a closure
@@ -618,12 +658,12 @@ A key that is not a part is now refused by name. That is deliberate: a caller st
 required", which names the symptom and hides the stale key.
 
 **Constraints.** `specific` → `streetRequired`, `line1Visitable` → `streetVisitable`,
-`administrativeArea` → `knownSubdivision`. New: `streetLineLimit`, `localityRequired`,
-`subdivisionRequired`, `postalCodeRequired`, and four that report a part the submitted
-country has no place for — `localityUsed`, `dependentLocalityUsed`, `subdivisionUsed`,
-`postalCodeUsed`. There is no `streetUsed`: all 206 countries use a street. The generated message-key list
-changes with them — `vendor/bin/schema-lang keys` prints the new set, and your `.mfr` packs
-need updating. None are bundled here.
+`administrativeArea` → `knownSubdivision`. New: `streetLineLimit`, `dependentLocalityRequired`,
+`localityRequired`, `subdivisionRequired` and `postalCodeRequired`. A part the submitted country
+has no place for is ignored rather than failed: see
+[Each part is required, optional or ignored](#each-part-is-required-optional-or-ignored). The
+generated message-key list changes with them — `vendor/bin/schema-lang keys` prints the new set,
+and your `.mfr` packs need updating. None are bundled here.
 
 **Migrating stored addresses.** Three of these change persisted values, not just calls:
 

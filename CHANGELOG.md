@@ -10,6 +10,30 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Two rules changing one map both take effect
+
+`ed988309` · 2026-12-08
+
+A rule stores what it changed rather than the field it was handed, so
+two rules touching one field compose. A map was stored whole, though:
+a rule raising the AUD minimum of a Money field also carried the USD
+minimum as authored, and put it back over whatever another rule had
+raised it to. Whichever rule ran last won the entire map (B10).
+
+A map keyed by name is now stored as a Rule\Outcome\MergePatch of the
+entries that differ, and laid over the field as it stands. In a
+document it is a JSON Merge Patch (RFC 7386), with null for an entry
+taken out. Which properties are maps is read from their values, so a
+field type of one's own needs nothing declared. A list is still
+replaced whole.
+
+The reader now reads a change to a map as a patch. Before, it read a
+change to allowedCurrencies as the whole list to replace, which also
+cleared the minimum and maximum amounts, so a rule that only allowed
+one more currency came back taking the authored floor away. No wither
+takes out a single entry, so a change that does is checked by building
+the field it leaves again from its own document.
+
 ### Put the part import where the import tiers expect it
 
 `a02ed5cd` · 2026-12-08

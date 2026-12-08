@@ -270,7 +270,9 @@ a result can say why a field is optional.
 The same holds one level down. A map keyed by name is changed by a JSON Merge Patch of the
 entries that differ rather than replaced, because a whole map is a snapshot too: two rules
 raising the minimum for different currencies used to leave only the later one's. Which properties
-are maps is read from their values, not declared, so it needs no knowledge of the field type.
+are maps is read from their values, not declared, so it needs no knowledge of the field type. An
+object is a map only when it says so (`Field\KeyedMap`), which is how two rules saying how present
+different parts of one address are both apply.
 
 ---
 

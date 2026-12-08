@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Exception;
 
 use Meraki\Schema\Exception;
+use Meraki\Schema\Field\Part;
 use InvalidArgumentException;
 
 /**
@@ -359,6 +360,57 @@ final class InvalidConfiguration extends InvalidArgumentException implements Exc
 		return new self(
 			'This field accepts any country, so there is no set of rules to return. '
 			. 'Name the countries you want the rules for.'
+		);
+	}
+
+	// ── how present a part is ───────────────────────────────────────────────
+
+	/**
+	 * An essential part is the one everything else about the value is judged against, so it is
+	 * always required.
+	 */
+	public static function partIsEssential(string $part, string $value): self
+	{
+		return new self(
+			"'{$part}' is essential to {$value}, so it is always required and how present it is "
+			. 'cannot be changed.',
+		);
+	}
+
+	/**
+	 * @param class-string<Part> $partType
+	 */
+	public static function partBelongsToAnotherValue(Part $part, string $partType): self
+	{
+		return self::partIsNotNamedBy($part::class . '::' . $part->name, $partType);
+	}
+
+	/**
+	 * @param class-string<Part> $partType
+	 */
+	public static function partIsNotNamedBy(string $part, string $partType): self
+	{
+		return new self(sprintf(
+			"'%s' is not one of the parts %s names. It names: %s.",
+			$part,
+			$partType,
+			implode(', ', $partType::names()),
+		));
+	}
+
+	public static function partTypeIsNotAPart(string $given): self
+	{
+		return new self(
+			"{$given} does not name the parts of a value. Pass the enum a value names its parts "
+			. 'with, such as Address\\Part::class.',
+		);
+	}
+
+	public static function presenceIsNotAPresence(string $part, string $given): self
+	{
+		return new self(
+			"'{$part}' was given {$given} where a Presence belongs: Presence::Required, "
+			. 'Presence::Optional or Presence::Ignored.',
 		);
 	}
 

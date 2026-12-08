@@ -4,7 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use Meraki\Schema\Definition;
+use Meraki\Schema\Field\Address\Part;
 use Meraki\Schema\Field\Address\Precision;
+use Meraki\Schema\ValueScope;
 
 // An address field has two dials, and they answer independent questions:
 //
@@ -125,9 +127,9 @@ $show('GB: no subdivision to give', $billing, (object) [
 	'country' => 'GB',
 ]);
 
-// A part the country's format has no place for is reported against *that part*, so a form
-// knows which input to mark. Accepting it would mean accepting data this library cannot
-// check — and a form that hides an input when the country changes still posts what was in it.
+// A part the country's format has no place for is ignored: thrown away before the address is
+// read, so it is judged on nothing. A form that hides an input when the country changes still
+// posts whatever was in it, and nobody should be told to fix a box they can no longer see.
 $show('GB: a county it has no place for', $billing, (object) [
 	'street' => ['10 Downing St'],
 	'locality' => 'London',
@@ -146,14 +148,32 @@ $show('AU: Cardiff NSW 2285', $billing, (object) [
 	'country' => 'AU',
 ]);
 
-$show('AU: Newcastle as a dependent locality', $billing, (object) [
+$cardiff = (object) [
 	'street' => ['12 Macquarie Rd'],
 	'locality' => 'Cardiff',
-	'dependent_locality' => 'Newcastle',
+	'dependent_locality' => 'Lake Macquarie',
 	'subdivision' => 'NSW',
 	'postal_code' => '2285',
 	'country' => 'AU',
-]);
+];
+
+$show('AU: a dependent locality, thrown away', $billing, $cardiff);
+
+// To keep one anyway, ask for the part. Lake Macquarie is the council area Cardiff is in, which
+// Australia's postal format has nowhere to put. Said on the field, it holds for every country;
+// said in a rule on the address's own country, for that country alone.
+$enrolment = new Definition('Australia/Sydney', 'enrolment');
+$enrolment->add($home = $enrolment->createAddressField('home'));
+$enrolment->addRule(
+	$enrolment->when(ValueScope::of('home', Part::Country))->equals('AU')
+		->then($home->makePartOptional(Part::DependentLocality)),
+);
+
+printf(
+	"  %-42s kept: %s\n",
+	'AU: a dependent locality, asked for',
+	$enrolment->validate((object) ['home' => $cardiff])->forField('home')->value->dependentLocality,
+);
 
 echo "\nWhat a port asks before anyone has submitted anything\n\n";
 
@@ -190,5 +210,19 @@ printf("                        QLD is:   %s\n", $au->subdivisions['AU-QLD']);
 $delivery = (new Definition('Australia/Sydney', 'shipping'))->createAddressField('delivery', ['AU']);
 
 printf("\n  delivery (AU only) -> %s\n", implode(', ', $delivery->requirementsFor()['AU']->requiredParts));
+
+// How present each part is on this field: the country's format, unless the author said
+// otherwise. Null while it waits on a country nobody has picked.
+echo "\n  billing, part by part:\n";
+
+foreach (Part::cases() as $part) {
+	printf(
+		"    %-20s AU: %-9s NZ: %-9s before a country: %s\n",
+		$part->value,
+		$billing->presenceOf($part, 'AU')?->value,
+		$billing->presenceOf($part, 'NZ')?->value,
+		$billing->presenceOf($part)?->value ?? 'depends',
+	);
+}
 
 echo "\n";

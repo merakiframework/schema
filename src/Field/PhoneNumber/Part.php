@@ -19,4 +19,13 @@ enum Part: string implements Field\Part
 	{
 		return false;
 	}
+
+	/**
+	 * Both: a number is read against the country it is dialled in, and a country alone is not a
+	 * number.
+	 */
+	public function isEssential(): bool
+	{
+		return true;
+	}
 }

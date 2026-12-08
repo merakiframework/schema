@@ -98,10 +98,10 @@ and the euro spans twenty.
 
 | Field | Configuration | Constraint names | Value |
 | --- | --- | --- | --- |
-| `Address` | `allowCountries()`, `clearAllowedCountries()`, `minPrecisionOf()`, `mustBeVisitable()` | `countryRequired`, `allowedCountries`, `streetRequired`, `streetLineLimit`, `streetVisitable`, `localityRequired`, `localityUsed`, `dependentLocalityUsed`, `subdivisionRequired`, `subdivisionUsed`, `knownSubdivision`, `postalCodeRequired`, `postalCodeUsed`, `postalCodeFormat` | `Address\Value` |
+| `Address` | `allowCountries()`, `clearAllowedCountries()`, `ignorePart()`, `makePartOptional()`, `makePartRequired()`, `minPrecisionOf()`, `mustBeVisitable()` | `countryRequired`, `allowedCountries`, `streetRequired`, `streetLineLimit`, `streetVisitable`, `dependentLocalityRequired`, `localityRequired`, `subdivisionRequired`, `knownSubdivision`, `postalCodeRequired`, `postalCodeFormat` | `Address\Value` |
 | `Boolean` | `mustBeAccepted()` | `accepted` | `Boolean\Value` |
 | `Collection` | `allowDuplicates()`, `maxCountOf()`, `minCountOf()` | `minCount`, `maxCount`, `unique` | `Collection\Value` |
-| `CreditCard` | `mustExpireInFuture()` | `numberRequired`, `expiryRequired`, `nameRequired`, `numberFormat`, `numberChecksum`, `expiryInFuture`, `expiryWithinReach`, `securityCodeFormat` | `CreditCard\Value` |
+| `CreditCard` | `ignorePart()`, `makePartOptional()`, `makePartRequired()`, `mustExpireInFuture()` | `numberRequired`, `expiryRequired`, `nameRequired`, `numberFormat`, `numberChecksum`, `expiryInFuture`, `expiryWithinReach`, `securityCodeRequired`, `securityCodeFormat` | `CreditCard\Value` |
 | `Date` | `after()`, `atIntervalsOf()`, `from()`, `through()`, `until()` | `from`, `after`, `until`, `through`, `interval` | `Date\Value` |
 | `DateTime` | `after()`, `atIntervalsOf()`, `from()`, `through()`, `until()` | `from`, `after`, `until`, `through`, `interval`, `precision` | `DateTime\Value` |
 | `Duration` | `inIncrementsOf()`, `maxValueOf()`, `minValueOf()` | `minValue`, `maxValue`, `step` | `Duration\Value` |
@@ -416,6 +416,23 @@ $billing = $schema->createAddressField('billing', ['AU']);
 // Still needs 'country' => 'AU'. It may be a name or a code, in any case:
 // 'AU', 'au' and 'Australia' are one country, stored as the code.
 ```
+
+### A part is required, optional or ignored, like a field
+
+`makePartRequired()`, `makePartOptional()` and `ignorePart()` take the part's case, so they read
+like the field's own `makeRequired()` and `makeOptional()` and the part is checked by the type
+system. `ignorePart()` rather than `makePartIgnored()` for the same reason the rule says
+`thenIgnore()`: ignoring is not a kind of requiredness.
+
+`$field->partPresence` holds what was said and nothing else, as a `Field\PartPresence`: `of($part)`
+answers with a `Presence` or null, and iterating it yields each part as a case. PHP cannot key an
+array by an enum case, which is why it is an object. `$field->presenceOf($part)` is the answer with
+the default filled in, which for an address is the country's format, and it can be null until
+there is a country.
+
+Only `Address` and `CreditCard` have the withers. Every part of `Money`, `PhoneNumber` and `File`
+is essential (`$part->isEssential()`), so there is nothing to say: each is always required. The
+same is true of an address's country and a card's number and expiry, and the withers refuse them.
 
 ### `CreditCard` holds a clock and a time zone, not a date
 

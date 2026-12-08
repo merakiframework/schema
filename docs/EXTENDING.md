@@ -259,6 +259,16 @@ Two optional interfaces:
   can address one: `#/fields/isbn/value/registrant`. Name the parts with a string-backed enum
   implementing [`Field\Part`](../src/Field/Part.php), using [`Field\NamesParts`](../src/Field/NamesParts.php),
   and return it from `partType()`. Each case's value is the key your record is submitted with.
+  `isEssential()` says whether the value is that kind of value at all without the part; a
+  resolution reports an essential part as required.
+- [`Field\HasPartPresence`](../src/Field/HasPartPresence.php) — on the *field*, if its author
+  may make some parts required, optional or ignored. Hold what they said in a
+  [`Field\PartPresence`](../src/Field/PartPresence.php) property named `partPresence` and answer
+  `presenceOf()`, and the resolution writes each part's presence. A field with parts that does not
+  implement it reports every part that is not essential as `null`, for "it depends".
+- [`Field\KeyedMap`](../src/Field/KeyedMap.php) — on a configuration value that is an object
+  holding entries by name. A rule changing one entry then changes only that entry, as it does for
+  an array keyed by name.
 
 ## Wiring it in
 

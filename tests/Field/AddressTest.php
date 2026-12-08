@@ -98,14 +98,11 @@ final class AddressTest extends FieldTestCase
 			'streetRequired' => Address\Part::Street,
 			'streetLineLimit' => Address\Part::Street,
 			'streetVisitable' => Address\Part::Street,
+			'dependentLocalityRequired' => Address\Part::DependentLocality,
 			'localityRequired' => Address\Part::Locality,
-			'localityUsed' => Address\Part::Locality,
-			'dependentLocalityUsed' => Address\Part::DependentLocality,
 			'subdivisionRequired' => Address\Part::Subdivision,
-			'subdivisionUsed' => Address\Part::Subdivision,
 			'knownSubdivision' => Address\Part::Subdivision,
 			'postalCodeRequired' => Address\Part::PostalCode,
-			'postalCodeUsed' => Address\Part::PostalCode,
 			'postalCodeFormat' => Address\Part::PostalCode,
 		];
 
@@ -212,10 +209,10 @@ final class AddressTest extends FieldTestCase
 	}
 
 	#[Test]
-	public function the_twelve_countries_with_a_dependent_locality_accept_one(): void
+	public function the_twelve_countries_with_a_dependent_locality_keep_one(): void
 	{
-		// The counterpart to Australia rejecting one. `dependentLocalityUsed` must not refuse
-		// a part a country genuinely has.
+		// The counterpart to Australia discarding one. A part a country genuinely has is
+		// optional there, so it is kept.
 		$field = $this->createField()->minPrecisionOf(Precision::Country);
 
 		foreach (['BR', 'CN', 'IE', 'IR', 'KR', 'MX', 'MY', 'NG', 'NZ', 'PH', 'TH', 'ZA'] as $country) {
@@ -224,9 +221,10 @@ final class AddressTest extends FieldTestCase
 				'country' => $country,
 			]);
 
-			$this->assertTrue(
-				$result->forConstraint('dependentLocalityUsed')->passed(),
-				"{$country} uses a dependent locality and should accept one",
+			$this->assertSame(
+				'Somewhere',
+				$result->value->dependentLocality,
+				"{$country} uses a dependent locality and should keep one",
 			);
 		}
 	}
@@ -459,13 +457,12 @@ final class AddressTest extends FieldTestCase
 	// ── parts a country does not have ──────────────────────────────────────────────────────
 
 	/**
-	 * A part the submitted country's format has no place for is reported against *that part*.
+	 * A part the submitted country's format has no place for is ignored there: thrown away before
+	 * the address is read, and judged on nothing.
 	 *
-	 * There used to be one `usedParts` constraint for all of these, and because which part
-	 * offends varies per request it could not name one — so a form had no input to attach the
-	 * error to, and a message pack got one sentence for every variant. Four constraints, one per
-	 * part that can be unused, each carrying its own `part`. Street is absent from the list
-	 * because all 206 countries use it.
+	 * It used to fail, one `…Used` constraint per part. But a form that hides a box when the
+	 * country changes still posts whatever was left in it, so the person filling it in was told
+	 * to fix a box they could no longer see. Presence is in `Address\PresenceTest`.
 	 *
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
@@ -474,29 +471,29 @@ final class AddressTest extends FieldTestCase
 		return [
 			'Great Britain has no subdivision' => [
 				'GB',
-				'subdivisionUsed',
+				'subdivision',
 				['street' => ['10 Downing St'], 'locality' => 'London', 'subdivision' => 'Greater London', 'postal_code' => 'SW1A 2AA', 'country' => 'GB'],
 			],
 			// The Australian trap: a "suburb" here is the locality. Cardiff NSW 2285 has no
 			// dependent locality, and Newcastle — the city it sits in — is not in the address.
 			'Australia has no dependent locality' => [
 				'AU',
-				'dependentLocalityUsed',
+				'dependentLocality',
 				['street' => ['12 Macquarie Rd'], 'locality' => 'Cardiff', 'dependent_locality' => 'Newcastle', 'subdivision' => 'NSW', 'postal_code' => '2285', 'country' => 'AU'],
 			],
 			'the Emirates have no locality' => [
 				'AE',
-				'localityUsed',
+				'locality',
 				['street' => ['Sheikh Zayed Rd'], 'locality' => 'Dubai', 'subdivision' => 'AE-DU', 'country' => 'AE'],
 			],
 			'the Emirates have no postcode' => [
 				'AE',
-				'postalCodeUsed',
+				'postalCode',
 				['street' => ['Sheikh Zayed Rd'], 'subdivision' => 'AE-DU', 'postal_code' => '00000', 'country' => 'AE'],
 			],
 			'Panama has no postcode' => [
 				'PA',
-				'postalCodeUsed',
+				'postalCode',
 				['street' => ['Calle 50'], 'locality' => 'Ciudad de Panama', 'postal_code' => '00000', 'country' => 'PA'],
 			],
 		];
@@ -504,71 +501,12 @@ final class AddressTest extends FieldTestCase
 
 	#[Test]
 	#[DataProvider('partsACountryMayNotHave')]
-	public function a_part_the_country_does_not_use_is_reported_against_that_part(
-		string $country,
-		string $constraint,
-		array $address,
-	): void {
-		$failed = (new Address(new FieldName('billing'), [$country]))
-			->validate((object) $address)
-			->forConstraint($constraint);
-
-		$this->assertTrue($failed->failed(), $constraint);
-
-		// The whole point: a form knows which input to mark.
-		$this->assertSame(
-			['subdivisionUsed' => Address\Part::Subdivision, 'dependentLocalityUsed' => Address\Part::DependentLocality, 'localityUsed' => Address\Part::Locality, 'postalCodeUsed' => Address\Part::PostalCode][$constraint],
-			$failed->part,
-		);
-	}
-
-	#[Test]
-	public function two_parts_a_country_does_not_have_are_two_failures(): void
+	public function a_part_the_country_does_not_use_is_discarded(string $country, string $property, array $address): void
 	{
-		// One constraint could only ever report one of these, so the second was invisible until
-		// the submitter fixed the first and tried again.
-		$result = (new Address(new FieldName('billing'), ['GB']))->validate((object) [
-			'street' => ['10 Downing St'],
-			'locality' => 'London',
-			'subdivision' => 'Greater London',
-			'dependent_locality' => 'Whitehall',
-			'postal_code' => 'SW1A 2AA',
-			'country' => 'GB',
-		]);
+		$result = (new Address(new FieldName('billing'), [$country]))->validate((object) $address);
 
-		$this->assertTrue($result->forConstraint('subdivisionUsed')->failed());
-		$this->assertTrue($result->forConstraint('dependentLocalityUsed')->failed());
-	}
-
-	#[Test]
-	public function a_part_the_country_does_use_passes(): void
-	{
-		$result = $this->australian()->validate(self::au());
-
-		$this->assertTrue($result->forConstraint('subdivisionUsed')->passed());
-		$this->assertTrue($result->forConstraint('localityUsed')->passed());
-		$this->assertTrue($result->forConstraint('postalCodeUsed')->passed());
-	}
-
-	#[Test]
-	public function a_part_nobody_submitted_is_not_asked_about(): void
-	{
-		// Skipped rather than passed: "you did not send a dependent locality" is not a verdict
-		// on whether Australia has one.
-		$result = $this->australian()->validate(self::au());
-
-		$this->assertTrue($result->forConstraint('dependentLocalityUsed')->skipped());
-	}
-
-	#[Test]
-	public function whether_a_country_uses_a_part_is_declarable_for_one_country(): void
-	{
-		$au = new Address(new FieldName('billing'), ['AU']);
-		$free = $this->createField();
-
-		$this->assertTrue($au->constraints->named('subdivisionUsed')->bound);
-		$this->assertFalse($au->constraints->named('dependentLocalityUsed')->bound);
-		$this->assertNull($free->constraints->named('subdivisionUsed')->bound);
+		$this->assertFalse($result->anyFailed());
+		$this->assertNull($result->value->{$property});
 	}
 
 	#[Test]
@@ -838,8 +776,7 @@ final class AddressTest extends FieldTestCase
 			'postalCodeRequired' => ['postalCodeRequired'],
 			'postalCodeFormat' => ['postalCodeFormat'],
 			'streetLineLimit' => ['streetLineLimit'],
-			'localityUsed' => ['localityUsed'],
-			'subdivisionUsed' => ['subdivisionUsed'],
+			'dependentLocalityRequired' => ['dependentLocalityRequired'],
 		];
 	}
 

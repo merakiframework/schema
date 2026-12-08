@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field;
 
 use Meraki\Schema\AtomicField;
+use Meraki\Schema\Exception\InvalidConfiguration;
 use Meraki\Schema\Field\CreditCard\Value;
+use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\Rule\Matcher;
 use Meraki\Schema\ValueScope;
@@ -13,14 +15,17 @@ use Brick\DateTime\Clock\SystemClock;
 use Brick\DateTime\Instant;
 use Brick\DateTime\LocalDate;
 use Brick\DateTime\TimeZoneRegion;
-use Closure;
 use SensitiveParameter;
 
 /**
  * A payment card, held as one {@see Value}.
  *
- * A number, an expiry and a name are required; the security code is not, because plenty of flows
- * never ask for one — a stored card being re-authorised, or a terminal reading the chip.
+ * A number and an expiry are always required: they are what a processor charges. The name and the
+ * security code are optional unless the author says otherwise, because plenty of flows ask for
+ * neither — a stored card being re-authorised, a terminal reading the chip, a processor that takes
+ * the name from the account. {@see self::makePartRequired()}, {@see self::makePartOptional()} and
+ * {@see self::ignorePart()} say how present each of those two is; an ignored one is thrown away
+ * before the card is read, so it is judged on nothing.
  *
  * ### What this checks, and what it cannot
  *
@@ -51,8 +56,9 @@ use SensitiveParameter;
  * default, because a default is a choice of zone nobody made.
  *
  * @extends AtomicField<array<string, mixed>|Value|null>
+ * @implements HasPartPresence<CreditCard\Part>
  */
-final readonly class CreditCard extends AtomicField
+final readonly class CreditCard extends AtomicField implements HasPartPresence
 {
 	/** ISO/IEC 7812 allows 8 to 19 digits; no issuer in use is below 13. */
 	private const NUMBER_PATTERN = '/^\d{13,19}$/';
@@ -99,6 +105,14 @@ final readonly class CreditCard extends AtomicField
 	 */
 	public TimeZoneRegion $timeZone;
 
+	/**
+	 * What the author, and any rule, said about how present the name and the security code are.
+	 * **Nothing by default**, so both are optional.
+	 *
+	 * @var PartPresence<CreditCard\Part>
+	 */
+	public PartPresence $partPresence;
+
 	public function __construct(
 		public FieldName $name,
 		TimeZoneRegion $timeZone,
@@ -107,6 +121,7 @@ final readonly class CreditCard extends AtomicField
 		parent::__construct();
 
 		$this->mustExpireInFuture = self::initially(false);
+		$this->partPresence = self::initially(PartPresence::none(CreditCard\Part::class));
 		$this->timeZone = $timeZone;
 		$this->clock = $clock ?? new SystemClock();
 		$this->constraints = $this->defineConstraints();
@@ -122,6 +137,59 @@ final readonly class CreditCard extends AtomicField
 	public function mustExpireInFuture(): static
 	{
 		return $this->with(['mustExpireInFuture' => true]);
+	}
+
+	/**
+	 * Requires the name or the security code.
+	 *
+	 * @throws InvalidConfiguration for the number or the expiry, which are always required
+	 */
+	public function makePartRequired(CreditCard\Part $part): static
+	{
+		return $this->withPresence($part, Presence::Required);
+	}
+
+	/**
+	 * Accepts the name or the security code, and judges it when it is given. Both are optional
+	 * already, so this undoes the other two.
+	 *
+	 * @throws InvalidConfiguration for the number or the expiry, which are always required
+	 */
+	public function makePartOptional(CreditCard\Part $part): static
+	{
+		return $this->withPresence($part, Presence::Optional);
+	}
+
+	/**
+	 * Throws the name or the security code away before the card is read, so it is judged on
+	 * nothing — for a flow that has no use for it and would rather not hold it.
+	 *
+	 * @throws InvalidConfiguration for the number or the expiry, which are always required
+	 */
+	public function ignorePart(CreditCard\Part $part): static
+	{
+		return $this->withPresence($part, Presence::Ignored);
+	}
+
+	/**
+	 * How present the part is: always required for the number and the expiry, and otherwise what
+	 * the author or a rule said, or optional. Nothing about a card depends on its value, so this
+	 * is never null.
+	 *
+	 * @param CreditCard\Part $part
+	 * @throws InvalidConfiguration if the part is not a card's
+	 */
+	public function presenceOf(FieldPart $part, ?ParsedValue $value = null): Presence
+	{
+		if (!$part instanceof CreditCard\Part) {
+			throw InvalidConfiguration::partBelongsToAnotherValue($part, CreditCard\Part::class);
+		}
+
+		if ($part->isEssential()) {
+			return Presence::Required;
+		}
+
+		return $this->partPresence->of($part) ?? Presence::Optional;
 	}
 
 	/**
@@ -169,7 +237,7 @@ final readonly class CreditCard extends AtomicField
 	protected function parse(#[SensitiveParameter] mixed $value): Value
 	{
 		if ($value instanceof Value) {
-			return $value;
+			return $this->withoutIgnoredParts($value);
 		}
 
 		// An object is a record; an array is a list. A card has named parts, so it arrives as
@@ -181,7 +249,18 @@ final readonly class CreditCard extends AtomicField
 		// Whether a card with nothing in it is a card is the value's question now, and it
 		// answers no. A *partly* filled one still is, so it gets past and the required-part
 		// constraints say which halves are missing.
-		return new Value($value);
+		//
+		// An ignored part is taken out first, so a part nobody wanted cannot make the card
+		// unreadable.
+		$ignored = [];
+
+		foreach (CreditCard\Part::cases() as $part) {
+			if ($this->presenceOf($part) === Presence::Ignored) {
+				$ignored[(string) $part->value] = true;
+			}
+		}
+
+		return new Value((object) array_diff_key(get_object_vars($value), $ignored));
 	}
 
 
@@ -198,9 +277,9 @@ final readonly class CreditCard extends AtomicField
 			// A part that was not sent is named, so a form marks the box. A part that was sent
 			// and cannot be read is a shape failure instead, as a bad amount is on Money — the
 			// value refuses it, and there is no half-readable card to report against.
-			new Constraint('numberRequired', $this->hasA('number'), true, CreditCard\Part::Number),
-			new Constraint('expiryRequired', $this->hasA('expiry'), true, CreditCard\Part::Expiry),
-			new Constraint('nameRequired', $this->hasA('name'), true, CreditCard\Part::Name),
+			$this->requirement('numberRequired', CreditCard\Part::Number),
+			$this->requirement('expiryRequired', CreditCard\Part::Expiry),
+			$this->requirement('nameRequired', CreditCard\Part::Name),
 			new Constraint('numberFormat', $this->hasAWellFormedNumber(...), null, CreditCard\Part::Number),
 			new Constraint('numberChecksum', $this->passesLuhn(...), null, CreditCard\Part::Number),
 			// The bound is the instant it was judged against, so a message can say what "expired"
@@ -221,6 +300,7 @@ final readonly class CreditCard extends AtomicField
 				CreditCard\Part::Expiry,
 				timeRelative: true,
 			),
+			$this->requirement('securityCodeRequired', CreditCard\Part::SecurityCode),
 			new Constraint('securityCodeFormat', $this->hasAWellFormedSecurityCode(...), null, CreditCard\Part::SecurityCode),
 		);
 	}
@@ -282,17 +362,57 @@ final readonly class CreditCard extends AtomicField
 	}
 
 	/**
-	 * Whether the part is there at all.
+	 * Whether the part is there, asked only where it is required.
 	 *
 	 * Absent and `null` both fail; one that was sent and cannot be read never reaches here,
 	 * because the value refuses it. So this asks one question, and the part it names is the
-	 * input a form should mark.
-	 *
-	 * @return Closure(Value): bool
+	 * input a form should mark. A part that is optional or ignored leaves it unanswered, and its
+	 * bound says whether the part is required.
 	 */
-	private function hasA(string $part): Closure
+	private function requirement(string $name, CreditCard\Part $part): Constraint
 	{
-		return static fn(Value $card): bool => ($card->parts()[$part] ?? null) !== null;
+		$required = $this->presenceOf($part) === Presence::Required;
+
+		return new Constraint(
+			$name,
+			static fn(Value $card): ?bool => $required ? ($card->parts()[$part->value] ?? null) !== null : null,
+			$required,
+			$part,
+		);
+	}
+
+	/**
+	 * @throws InvalidConfiguration for the number or the expiry, which are always required
+	 */
+	private function withPresence(CreditCard\Part $part, Presence $presence): static
+	{
+		if ($part->isEssential()) {
+			throw InvalidConfiguration::partIsEssential((string) $part->value, 'a card');
+		}
+
+		return $this->with(['partPresence' => $this->partPresence->with($part, $presence)]);
+	}
+
+	/**
+	 * A card built in code goes through the same door as one submitted: an ignored part does not
+	 * reach the constraints either way.
+	 */
+	private function withoutIgnoredParts(#[SensitiveParameter] Value $card): Value
+	{
+		if ($this->partPresence->ignored() === []) {
+			return $card;
+		}
+
+		$parts = $card->parts();
+
+		foreach ($this->partPresence->ignored() as $part) {
+			unset($parts[$part->value]);
+		}
+
+		// The value holds the expiry as a date, and reads one written as a date back unchanged.
+		$parts['expiry'] = $card->expiry === null ? null : (string) $card->expiry;
+
+		return new Value((object) $parts);
 	}
 
 	/**
@@ -328,7 +448,7 @@ final readonly class CreditCard extends AtomicField
 
 
 	/**
-	 * Skipped when none was given: it is the one optional part.
+	 * Skipped when none was given: `securityCodeRequired` says whether one had to be.
 	 */
 	private function hasAWellFormedSecurityCode(Value $card): ?bool
 	{

@@ -167,7 +167,7 @@ This is the most useful thing to have in your head. Here is a small schema:
 $schema = new Definition('Australia/Sydney', 'checkout');
 $schema->add(
     $pay = $schema->createEnumField('pay_by', ['card', 'invoice']),
-    $card = $schema->createCreditCardField('card')->makeOptional(),
+    $card = $schema->createCreditCardField('card')->makePartRequired(CreditCard\Part::Name)->makeOptional(),
 );
 $schema->addRule(
     $pay->when()->equals('card')->then($card->makeRequired()),
@@ -244,11 +244,12 @@ numberFormat         Passed
 numberChecksum       Passed
 expiryInFuture       Skipped     ← opt-in; nobody called mustExpireInFuture()
 expiryWithinReach    Passed
-securityCodeFormat   Skipped     ← no security code was sent, and it is optional
+securityCodeRequired Skipped     ← the security code is optional, so nothing asks for it
+securityCodeFormat   Skipped     ← no security code was sent
 ```
 
-Two different reasons for *Skipped* there, and neither is a pass. One question was never
-turned on; the other had nothing to ask about.
+Different reasons for *Skipped* there, and none is a pass. One question was never turned on, one
+asks for a part nobody required, and the last had nothing to ask about.
 
 **8. Messages, if asked.** Only if you passed a provider. Wording is applied *after* every verdict
 is settled, which is what makes "a missing translation can never change an outcome" true by

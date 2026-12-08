@@ -356,6 +356,19 @@ did.
 A list, such as `allowedCountries`, is still replaced whole. Its entries have no names to merge
 by, so of two rules changing one list, the later one's list wins.
 
+### A part a country has no place for failed the whole address
+
+**Fixed before `2.0.0`.** An Australian address carrying a `dependent_locality` failed
+`dependentLocalityUsed`, and likewise `localityUsed`, `subdivisionUsed` and `postalCodeUsed`
+elsewhere. A form that hides a box when the country changes still posts whatever was left in it,
+so somebody could be told to fix a box they could no longer see, and an author had no way to ask
+for such a part at all.
+
+Each part is now required, optional or ignored, defaulting from the country's format, and a part
+the country has no place for is ignored: thrown away before the address is read. An author or a
+rule can ask for it. See
+[REQUIRED-OPTIONAL-IGNORED.md](REQUIRED-OPTIONAL-IGNORED.md#parts-of-a-value).
+
 ### Collection failures carried no item index
 
 Every item in a collection was validated against the same template fields and the results were

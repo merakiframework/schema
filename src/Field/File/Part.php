@@ -20,4 +20,13 @@ enum Part: string implements Field\Part
 	{
 		return false;
 	}
+
+	/**
+	 * All three: they are what a port reports about a file that arrived, not what somebody chose
+	 * to type.
+	 */
+	public function isEssential(): bool
+	{
+		return true;
+	}
 }

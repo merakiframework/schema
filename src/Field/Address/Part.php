@@ -27,4 +27,13 @@ enum Part: string implements Field\Part
 	{
 		return $this === self::Street;
 	}
+
+	/**
+	 * The country, and only the country: the format every other part is read against is the
+	 * country's.
+	 */
+	public function isEssential(): bool
+	{
+		return $this === self::Country;
+	}
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Meraki\Schema\Json;
 
 use Meraki\Schema\Definition;
+use Meraki\Schema\Field\Address;
+use Meraki\Schema\Field\CreditCard;
 use Meraki\Schema\Field\Password;
 use Meraki\Schema\Field\Slot\FixedSource;
 use Meraki\Schema\Field\Slot\Type;
@@ -319,6 +321,98 @@ final class ResolutionDocumentTest extends TestCase
 				array_key_exists('strength', $entry),
 				$entry['field']['name'],
 			);
+		}
+	}
+
+	/**
+	 * How present each part of a value is on this request, so a form draws a box for every part it
+	 * wants and none for a part it would throw away, without knowing any country's format.
+	 */
+	#[Test]
+	public function an_address_entry_says_how_present_each_part_is(): void
+	{
+		$schema = new Definition('UTC', 'enrolment');
+		$schema->add($schema->createAddressField('home', ['AU'])->makePartOptional(Address\Part::DependentLocality));
+
+		$this->assertSame(
+			[
+				'street' => 'required',
+				'dependent_locality' => 'optional',
+				'locality' => 'required',
+				'subdivision' => 'required',
+				'postal_code' => 'required',
+				'country' => 'required',
+			],
+			self::written($schema->resolve())['fields'][0]['parts'],
+		);
+	}
+
+	/**
+	 * Null is "it depends on what is submitted": a form offering several countries cannot know
+	 * whether to draw a postcode box until somebody picks one.
+	 */
+	#[Test]
+	public function a_part_that_waits_on_the_country_is_null_until_there_is_one(): void
+	{
+		$schema = new Definition('UTC', 'enrolment');
+		$schema->add($schema->createAddressField('home'));
+
+		$this->assertSame(
+			['street' => null, 'dependent_locality' => null, 'locality' => null, 'subdivision' => null, 'postal_code' => null, 'country' => 'required'],
+			self::written($schema->resolve())['fields'][0]['parts'],
+		);
+
+		$entry = self::written($schema->validate((object) ['home' => (object) [
+			'street' => ['1 Queen St'],
+			'locality' => 'Auckland',
+			'postal_code' => '1010',
+			'country' => 'NZ',
+		]]))['fields'][0];
+
+		$this->assertSame(
+			['street' => 'required', 'dependent_locality' => 'optional', 'locality' => 'required', 'subdivision' => 'ignored', 'postal_code' => 'required', 'country' => 'required'],
+			$entry['parts'],
+		);
+	}
+
+	#[Test]
+	public function a_card_entry_says_the_name_and_security_code_are_optional(): void
+	{
+		$schema = new Definition('UTC', 'checkout');
+		$schema->add($schema->createCreditCardField('card')->makePartRequired(CreditCard\Part::SecurityCode));
+
+		$this->assertSame(
+			['number' => 'required', 'expiry' => 'required', 'name' => 'optional', 'security_code' => 'required'],
+			self::written($schema->resolve())['fields'][0]['parts'],
+		);
+	}
+
+	/**
+	 * Every part of these is essential, so each is always required. Written all the same, so a
+	 * reader drawing parts never has to know which kinds of value have a say in it.
+	 */
+	#[Test]
+	public function a_value_whose_every_part_is_essential_requires_every_part(): void
+	{
+		$schema = new Definition('UTC', 'listing');
+		$schema->add(
+			$schema->createMoneyField('price', ['AUD' => 2]),
+			$schema->createPhoneNumberField('phone', ['AU']),
+			$schema->createFileField('photo'),
+		);
+
+		$fields = self::written($schema->resolve())['fields'];
+
+		$this->assertSame(['currency' => 'required', 'amount' => 'required'], $fields[0]['parts']);
+		$this->assertSame(['number' => 'required', 'country' => 'required'], $fields[1]['parts']);
+		$this->assertSame(['name' => 'required', 'type' => 'required', 'size' => 'required'], $fields[2]['parts']);
+	}
+
+	#[Test]
+	public function only_an_entry_for_a_value_with_parts_says_how_present_they_are(): void
+	{
+		foreach (self::written(self::booking()->resolve())['fields'] as $entry) {
+			$this->assertArrayNotHasKey('parts', $entry, $entry['field']['name']);
 		}
 	}
 

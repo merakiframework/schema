@@ -43,7 +43,11 @@ final class RoundTripTest extends TestCase
 		$n = static fn(string $name): FieldName => new FieldName($name);
 
 		yield 'Address' => [
-			(new Field\Address($n('venue'), ['AU', 'NZ']))->minPrecisionOf(Field\Address\Precision::Locality)->mustBeVisitable(),
+			(new Field\Address($n('venue'), ['AU', 'NZ']))
+				->minPrecisionOf(Field\Address\Precision::Locality)
+				->mustBeVisitable()
+				->makePartOptional(Field\Address\Part::DependentLocality)
+				->ignorePart(Field\Address\Part::PostalCode),
 			(object) ['street' => ['1 Test St'], 'locality' => 'Sydney', 'subdivision' => 'NSW', 'postal_code' => '2000', 'country' => 'AU'],
 		];
 		yield 'Boolean' => [(new Field\Boolean($n('terms')))->mustBeAccepted(), true];
@@ -55,7 +59,10 @@ final class RoundTripTest extends TestCase
 			[(object) ['sku' => 'A1', 'qty' => '2'], (object) ['sku' => 'B2', 'qty' => '0']],
 		];
 		yield 'CreditCard' => [
-			(new Field\CreditCard($n('card'), TimeZoneRegion::of('UTC')))->mustExpireInFuture(),
+			(new Field\CreditCard($n('card'), TimeZoneRegion::of('UTC')))
+				->mustExpireInFuture()
+				->makePartRequired(Field\CreditCard\Part::Name)
+				->ignorePart(Field\CreditCard\Part::SecurityCode),
 			(object) ['number' => '4014 1828 2909 8807', 'expiry' => '2029-07', 'name' => 'K Miller', 'security_code' => '936'],
 		];
 		yield 'Date' => [
@@ -281,6 +288,36 @@ final class RoundTripTest extends TestCase
 				"{$amount} {$currency} is judged the same once read back.",
 			);
 		}
+	}
+
+	/**
+	 * How present a part is reads back through the same withers, and a rule saying so for one
+	 * part is written as that part alone, so it lays over whatever the author or another rule
+	 * said of the rest.
+	 */
+	#[Test]
+	public function how_present_each_part_is_reads_back_as_it_was(): void
+	{
+		$schema = new Definition('UTC', 'enrolment');
+		$flag = $schema->createBooleanField('flag');
+		$home = $schema->createAddressField('home')->ignorePart(Field\Address\Part::Street);
+		$schema->add($flag, $home);
+		$schema->addRule($schema->when($flag)->equals(true)->then($home->makePartOptional(Field\Address\Part::DependentLocality)));
+
+		$written = json_decode((string) json_encode($schema));
+		$read = self::reader()->read((string) json_encode($schema));
+
+		$this->assertJsonStringEqualsJsonString('{"street": "ignored"}', (string) json_encode($written->fields[1]->partPresence));
+		$this->assertJsonStringEqualsJsonString('{"dependent_locality": "optional"}', (string) json_encode($written->rules[0]->then[0]->changes->partPresence));
+		$this->assertJsonStringEqualsJsonString((string) json_encode($schema), (string) json_encode($read));
+
+		$data = (object) ['flag' => true, 'home' => (object) ['dependent_locality' => 'Lake Macquarie', 'locality' => 'Cardiff', 'subdivision' => 'NSW', 'postal_code' => '2285', 'country' => 'AU']];
+
+		$this->assertSame(
+			self::verdicts($schema->validate($data)->forField('home')),
+			self::verdicts($read->validate($data)->forField('home')),
+		);
+		$this->assertSame('Lake Macquarie', $read->validate($data)->forField('home')->value->dependentLocality);
 	}
 
 	#[Test]

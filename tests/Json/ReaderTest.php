@@ -384,4 +384,80 @@ final class ReaderTest extends TestCase
 			]],
 		));
 	}
+
+	// ── how present each part is ──────────────────────────────────────────────────────────
+
+	#[Test]
+	public function how_present_each_part_is_is_read_through_the_withers(): void
+	{
+		$schema = (new Reader())->read(self::document([
+			['type' => 'address', 'name' => 'home', 'partPresence' => ['dependent_locality' => 'optional', 'postal_code' => 'ignored']],
+			['type' => 'credit-card', 'name' => 'card', 'partPresence' => ['name' => 'required']],
+		]));
+
+		$home = $schema->fields->getByName('home');
+		$card = $schema->fields->getByName('card');
+
+		$this->assertInstanceOf(Field\Address::class, $home);
+		$this->assertInstanceOf(Field\CreditCard::class, $card);
+		$this->assertSame(Field\Presence::Optional, $home->partPresence->of(Field\Address\Part::DependentLocality));
+		$this->assertSame(Field\Presence::Ignored, $home->partPresence->of(Field\Address\Part::PostalCode));
+		$this->assertSame(Field\Presence::Required, $card->partPresence->of(Field\CreditCard\Part::Name));
+	}
+
+	#[Test]
+	public function a_part_the_value_does_not_have_is_refused(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('/fields/0/partPresence/postcode');
+
+		(new Reader())->read(self::document([
+			['type' => 'address', 'name' => 'home', 'partPresence' => ['postcode' => 'ignored']],
+		]));
+	}
+
+	#[Test]
+	public function a_presence_the_format_does_not_describe_is_refused(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('/fields/0/partPresence/postal_code');
+
+		(new Reader())->read(self::document([
+			['type' => 'address', 'name' => 'home', 'partPresence' => ['postal_code' => 'maybe']],
+		]));
+	}
+
+	/**
+	 * The country is essential to an address, so no wither changes how present it is and neither
+	 * can a document.
+	 */
+	#[Test]
+	public function an_essential_part_cannot_be_given_a_presence(): void
+	{
+		$this->expectException(InvalidConfiguration::class);
+		$this->expectExceptionMessage('country');
+
+		(new Reader())->read(self::document([
+			['type' => 'address', 'name' => 'home', 'partPresence' => ['country' => 'optional']],
+		]));
+	}
+
+	/**
+	 * No wither takes a part back to the presence its type would give it, so a change cannot
+	 * either. A rule that wants it back says what it should be.
+	 */
+	#[Test]
+	public function a_change_cannot_take_a_parts_presence_out(): void
+	{
+		$this->expectException(MalformedDocument::class);
+		$this->expectExceptionMessage('partPresence/street');
+
+		(new Reader())->read(self::document(
+			[['type' => 'boolean', 'name' => 'flag'], ['type' => 'address', 'name' => 'home', 'partPresence' => ['street' => 'ignored']]],
+			[[
+				'when' => ['type' => 'equals', 'scope' => '#/fields/flag/value', 'expected' => true],
+				'then' => [['action' => 'reconfigure', 'field' => '#/fields/home', 'changes' => ['partPresence' => ['street' => null]]]],
+			]],
+		));
+	}
 }
