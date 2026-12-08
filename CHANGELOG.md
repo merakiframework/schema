@@ -10,6 +10,35 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A part is named by its case, not a string
+
+`8de8ec25` · 2026-12-08
+
+A structured value listed its parts as strings from two static methods,
+so code named a part with a string: ValueScope::of('billing', 'ctry')
+was only refused once the rule reached a schema, a constraint reported
+its part as text nothing could check, and forPart('postcode') was only
+refused at runtime.
+
+Each value now names its parts with one string-backed enum implementing
+Field\Part: Address\Part, Money\Part, PhoneNumber\Part, CreditCard\Part
+and File\Part. Code names a part with a case, which an IDE completes and
+a misspelling does not compile. The case's value is the old string, so
+submitted records, documents and language packs are unchanged.
+
+- HasParts::partType() returns the enum, replacing partNames() and
+  listParts(); a case says whether it holds a list, and Part::names()
+  lists the names for code that speaks text.
+- PartScope::of() and ValueScope::of() take a case only. A path still
+  names a part as text, since that is how a document stores a rule, so
+  Scope::parse() builds one through PartScope::named() and a misspelt
+  part is refused where the rule is added, as before.
+- Constraint::$part, a result's $part, PartedSet::$parts and forPart()
+  hold cases. Documents and pack keys still use the case's value.
+
+This is the first piece of the draft in #1 to be ported, ahead of
+giving each part its own presence: required, optional or ignored.
+
 ### A rule about a subdivision no longer stops a request without a country
 
 `e181f2b8` · 2026-12-08

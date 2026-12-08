@@ -9,9 +9,9 @@ use Meraki\Schema\Comparison\Order;
 use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Exception\IncomparableValues;
 use Meraki\Schema\Field\HasParts;
-use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
+use Meraki\Schema\Field\Part as FieldPart;
 use Brick\Math\BigDecimal;
 use Brick\Math\Exception\MathException;
 
