@@ -448,8 +448,7 @@ rather than three.
 
 Everything planned is in [the release table above](#the-release-ladder): defects in
 `1.14.0`, the redesign in `2.0.0`, additive features from `2.1` onwards. This section
-records only what is deliberately *not* planned, and the one item that belongs to a
-sibling package.
+records only what is deliberately *not* planned, and what belongs to a sibling package.
 
 > **This used to say error messages were deliberately outside the core.** They are in it now,
 > as of 2.0, but not in the way that line was refusing: the core gained an *integration point*
@@ -467,3 +466,13 @@ worded — read from the result objects in the same process rather than from JSO
 The default message provider once planned here for `meraki/schema-json` is no longer needed either:
 writing JSON is the core's in 2.0, and a resolution document carries its messages. *(Belongs to
 `schema-html`, not the core.)*
+
+**`schema-html`'s wizard could skip a step whose answers are all prefilled.** Today a step with
+prefilled answers is always drawn, filled in, and the user presses Next through it; the only step
+skipped is one whose every field a rule ignored. Planned, as an opt-in per step and off by default:
+going forward, a step is passed over when every field on it was prefilled and every one passes.
+A default does not count, because nobody chose it. Back and the review still reach a skipped step,
+so its answers can be changed. A wizard that skips steps this way must end on a review
+(`requireConfirmation()`) and is refused with `InvalidSteps` without one, because an answer
+nobody saw is how a stale address gets sent. Don't ask again for what you already have, but show
+it before it is sent. *(Belongs to `schema-html`, not the core.)*
