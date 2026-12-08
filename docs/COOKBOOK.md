@@ -394,7 +394,7 @@ Every constraint is still listed, pending, with the limit it will apply — whic
 `minlength` comes from before anyone has typed:
 
 ```php
-$result->forField('username')->forConstraint('minLength')->bound;   // 3
+$result->forField('username')->forConstraint(Text\Check::MinLength)->bound;   // 3
 ```
 
 ## Drawing the form somewhere else
@@ -491,7 +491,7 @@ final readonly class Consultations implements Slot\Source
 $schema->add($schema->createSlotField('appointment', new Consultations($db)));
 
 $schema->validate((object) ['appointment' => '2026-10-13T09:40'])
-    ->forField('appointment')->forConstraint('available')->status;
+    ->forField('appointment')->forConstraint(Slot\Check::Available)->status;
 // Passed, Failed when it is booked, or Skipped when the database could not be asked
 ```
 

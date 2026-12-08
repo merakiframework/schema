@@ -371,32 +371,30 @@ final readonly class Address extends AtomicField implements HasPartPresence
 		return new Constraint\Set(
 			// First, because everything below it is read from the country's own published
 			// format: without one, each of them skips rather than guessing.
-			new Constraint('countryRequired', $this->namesACountry(...), true, Address\Part::Country),
-			new Constraint('allowedCountries', $this->isAnAllowedCountry(...), $this->allowedCountries, Address\Part::Country),
+			new Constraint(Address\Check::CountryRequired, $this->namesACountry(...), true),
+			new Constraint(Address\Check::AllowedCountries, $this->isAnAllowedCountry(...), $this->allowedCountries),
 
-			$this->requirement('streetRequired', Address\Part::Street),
+			$this->requirement(Address\Check::StreetRequired),
 			new Constraint(
-				'streetLineLimit',
+				Address\Check::StreetLineLimit,
 				$this->withinTheLineLimit(...),
 				$declared === null ? Requirements::genericStreetLineLimit() : $declared->streetLineLimit,
-				Address\Part::Street,
 				fn(Value $address): ?int => $this->rulesFor($address)?->streetLineLimit,
 			),
 			// No bound: "this must be somewhere you can go" has nothing to interpolate.
-			new Constraint('streetVisitable', $this->isVisitable(...), null, Address\Part::Street),
-			$this->requirement('dependentLocalityRequired', Address\Part::DependentLocality),
-			$this->requirement('localityRequired', Address\Part::Locality),
-			$this->requirement('subdivisionRequired', Address\Part::Subdivision),
+			new Constraint(Address\Check::StreetVisitable, $this->isVisitable(...), null),
+			$this->requirement(Address\Check::DependentLocalityRequired),
+			$this->requirement(Address\Check::LocalityRequired),
+			$this->requirement(Address\Check::SubdivisionRequired),
 			// No bound: a country's subdivision list runs to sixty-odd entries for the United
 			// States, which no message wants interpolated into it. A port that wants the list
 			// reads it off `requirementsFor()`, which is where it lives.
-			new Constraint('knownSubdivision', $this->isAKnownSubdivision(...), null, Address\Part::Subdivision),
-			$this->requirement('postalCodeRequired', Address\Part::PostalCode),
+			new Constraint(Address\Check::KnownSubdivision, $this->isAKnownSubdivision(...), null),
+			$this->requirement(Address\Check::PostalCodeRequired),
 			new Constraint(
-				'postalCodeFormat',
+				Address\Check::PostalCodeFormat,
 				$this->matchesPostalCodeFormat(...),
 				$declared?->postalCodeFormat,
-				Address\Part::PostalCode,
 				fn(Value $address): ?string => $this->rulesFor($address)?->postalCodeFormatFor($address->subdivision),
 			),
 		);
@@ -496,12 +494,13 @@ final readonly class Address extends AtomicField implements HasPartPresence
 	 * explain a check that was never relevant. The bound is whether the part is required, true or
 	 * false, or null while that waits on a country.
 	 */
-	private function requirement(string $name, Address\Part $part): Constraint
+	private function requirement(Address\Check $check): Constraint
 	{
+		$part = $check->part();
 		$declared = $this->presenceOf($part);
 
 		return new Constraint(
-			$name,
+			$check,
 			function (Value $address) use ($part): ?bool {
 				if ($this->presenceOf($part, $address) !== Presence::Required) {
 					return null;
@@ -515,7 +514,6 @@ final readonly class Address extends AtomicField implements HasPartPresence
 				return $value !== null && $value !== [];
 			},
 			$declared === null ? null : $declared === Presence::Required,
-			$part,
 			function (Value $address) use ($part): ?bool {
 				$presence = $this->presenceOf($part, $address);
 

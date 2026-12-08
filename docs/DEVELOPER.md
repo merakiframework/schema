@@ -231,7 +231,7 @@ allow-list was set.
 $card = $result->forField('card');
 
 $card->shape->passed();                            // true
-$card->forConstraint('nameRequired')->failed();    // true — no cardholder name was sent
+$card->forConstraint(CreditCard\Check::NameRequired)->failed();    // true — no cardholder name was sent
 ```
 
 Printing every verdict for the card above shows all three answers at once:

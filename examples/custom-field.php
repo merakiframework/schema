@@ -59,8 +59,29 @@ namespace Acme\Isbn {
 	}
 }
 
+namespace Acme\Isbn {
+
+	use Meraki\Schema\Field;
+
+	/**
+	 * What the field checks, one case per constraint. The value is the name a verdict reports under
+	 * and a language pack words it by; the case is what code names it with, so a misspelling does
+	 * not compile. No part: an ISBN is one thing.
+	 */
+	enum Check: string implements Field\Check
+	{
+		case Isbn13 = 'isbn13';
+
+		public function part(): null
+		{
+			return null;
+		}
+	}
+}
+
 namespace Acme {
 
+	use Acme\Isbn\Check;
 	use Acme\Isbn\Value;
 	use Meraki\Schema\AtomicField;
 	use Meraki\Schema\Field\Constraint;
@@ -134,7 +155,7 @@ namespace Acme {
 				// Returning null from a check means "nothing was asked", so it reports Skipped
 				// rather than passing vacuously.
 				new Constraint(
-					'isbn13',
+					Check::Isbn13,
 					fn(Value $v): ?bool => $this->thirteenOnly ? strlen($v->isbn) === 13 : null,
 					$this->thirteenOnly,
 				),
@@ -162,7 +183,7 @@ namespace Main {
 			'  %-20s shape %-8s isbn13 %-8s value %s' . PHP_EOL,
 			$submitted === null ? '(nothing)' : $submitted,
 			$field->shape->status->name,
-			$field->forConstraint('isbn13')->status->name,
+			$field->forConstraint(Isbn\Check::Isbn13)->status->name,
 			$field->value instanceof Isbn\Value ? (string) $field->value : '-',
 		);
 	}

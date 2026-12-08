@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use Meraki\Schema\Definition;
+use Meraki\Schema\Field\Collection;
 
 // A repeatable section: many rows, each made of the same fields.
 //
@@ -54,7 +55,7 @@ $repeated = $schema->validate((object) [
 	],
 ]);
 
-echo '  unique: ' . $repeated->forField('lines')->forConstraint('unique')->status->name . PHP_EOL;
+echo '  unique: ' . $repeated->forField('lines')->forConstraint(Collection\Check::Unique)->status->name . PHP_EOL;
 
 echo PHP_EOL . 'FAILS — one bad row, and the collection fails with it' . PHP_EOL;
 
@@ -71,7 +72,7 @@ echo '  collection failed: ' . var_export($lines->anyFailed(), true) . PHP_EOL;
 
 // ...but its *own* verdicts are untouched. "How many rows" and "row 1 is wrong" are different
 // questions and neither is flattened into the other.
-echo '  minCount:          ' . $lines->forConstraint('minCount')->status->name . PHP_EOL;
+echo '  minCount:          ' . $lines->forConstraint(Collection\Check::MinCount)->status->name . PHP_EOL;
 
 foreach ($lines->failedItems as $item) {
 	$qty = $item->forField('qty');

@@ -10,6 +10,23 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A record with nothing in it was not submitted
+
+`8034298a` · 2026-12-08
+
+{} or a record whose every part is null now says what null says. A JSON client sending an
+untouched address either way was told "this is not an address" where it should have been told
+"this is required", an optional field failed for being left alone, and a prefill or default lost
+to it. A form port never hit it, because it drops a blank record before the core sees it.
+
+The field says what counts as nothing, with Field::treatsAsAbsent(), implemented once in
+Field\Definition: every key one of its parts and every value null. A key the value does not have,
+a part sent as '', a value object, and anything sent to a field without parts are never nothing.
+rawFor() and sourceOf() ask it, so the default stands in; the schema's precedence asks it through
+one function shared by the field loop and the rules, so a prefill stands in too and a rule sees
+it. A default with nothing in it is refused where it is written. The result still echoes what was
+sent.
+
 ### A rule about an amount, an expiry or a size compares it as one
 
 `1d9b45a2` · 2026-12-08

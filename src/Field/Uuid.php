@@ -104,7 +104,7 @@ final readonly class Uuid extends AtomicField
 	protected function defineConstraints(): Constraint\Set
 	{
 		return new Constraint\Set(
-			new Constraint('allowedVersions', $this->isAnAllowedVersion(...), $this->allowedVersions),
+			new Constraint(Uuid\Check::AllowedVersions, $this->isAnAllowedVersion(...), $this->allowedVersions),
 		);
 	}
 

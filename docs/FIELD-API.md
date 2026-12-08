@@ -94,7 +94,7 @@ final readonly class Boolean extends AtomicField
     protected function defineConstraints(): Constraint\Set // 5. what it checks
     {
         return new Constraint\Set(
-            new Constraint('accepted', $this->wasAccepted(...), $this->requiresAcceptance),
+            new Constraint(Boolean\Check::Accepted, $this->wasAccepted(...), $this->requiresAcceptance),
         );
     }
 
@@ -273,14 +273,22 @@ A constraint carries everything a message needs:
 
 ```php
 new Constraint(
-    name: 'minLength',          // reported under this, and matches the $minLength property
+    code: Text\Check::MinLength, // reported under 'minLength', which matches the $minLength property
     check: $this->longEnough(...),
-    bound: $this->minLength,    // what a message interpolates
-    part: null,                 // which part of a structured value, or null for the whole
-    boundFor: null,             // a per-request bound, when the limit depends on the value
-    timeRelative: false,        // whether the answer depends on when it is asked
+    bound: $this->minLength,      // what a message interpolates
+    boundFor: null,               // a per-request bound, when the limit depends on the value
+    timeRelative: false,          // whether the answer depends on when it is asked
 );
 ```
+
+**A constraint is named by a case of the field's own enum**, implementing
+[`Field\Check`](../src/Field/Check.php). The case's value is the wire name — what a verdict
+reports under, a language pack words it by, and a resolution document carries — and the case is
+what code names it with, so `forConstraint(Text\Check::MinLength)` completes and a misspelling
+does not compile. The check says which part of a structured value it concerns, with `part()`, so
+the part is known before anything is validated and is the same wherever the constraint is built.
+One enum per field, so `Text\Check::MinLength` and `Password\Check::MinLength` share a sentence in
+a pack and are still different checks.
 
 **A constraint's name says where to read its bound**, and there are three cases:
 
@@ -449,7 +457,7 @@ $resolved->source;         // Submitted | Prefilled | Default | None
 $resolved->evaluatedAt;    // the instant judged against, or null with no clock
 $resolved->shape;          // the shape verdict
 $resolved->constraintNames;
-$resolved->forConstraint('minLength');
+$resolved->forConstraint(Text\Check::MinLength);
 $resolved->appliedOutcomes;
 ```
 

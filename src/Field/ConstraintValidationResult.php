@@ -25,77 +25,60 @@ use Meraki\Schema\ValidationStatus;
  */
 final class ConstraintValidationResult implements ValidationResult, \JsonSerializable
 {
+	/** The part of a structured value this concerns, or null for the whole value — the check's. */
+	public readonly ?Part $part;
+
+	/** The check's wire name, e.g. `minLength`: what a language pack is keyed by. */
+	public readonly string $name;
+
 	/**
-	 * @param string $name what was checked, e.g. `minLength`
-	 * @param Part|null $part the part of a structured value this concerns, e.g.
-	 *        `Address\Part::PostalCode`;
-	 *        null when it concerns the whole value
+	 * @param Check $code what was checked, as a case of the field's own enum
 	 * @param string|int|float|bool|list<string|int>|null $bound the limit that applied, ready to
 	 *        put in a message; null when there is nothing to interpolate
 	 */
 	public function __construct(
 		public readonly ValidationStatus $status,
-		public readonly string $name,
-		public readonly ?Part $part = null,
+		public readonly Check $code,
 		public readonly string|int|float|bool|array|null $bound = null,
 	) {
+		$this->part = $code->part();
+		$this->name = (string) $code->value;
+	}
+
+	/** @param string|int|float|bool|list<string|int>|null $bound */
+	public static function pass(Check $code, string|int|float|bool|array|null $bound = null): self
+	{
+		return new self(ValidationStatus::Passed, $code, $bound);
+	}
+
+	/** @param string|int|float|bool|list<string|int>|null $bound */
+	public static function fail(Check $code, string|int|float|bool|array|null $bound = null): self
+	{
+		return new self(ValidationStatus::Failed, $code, $bound);
+	}
+
+	/** @param string|int|float|bool|list<string|int>|null $bound */
+	public static function skip(Check $code, string|int|float|bool|array|null $bound = null): self
+	{
+		return new self(ValidationStatus::Skipped, $code, $bound);
+	}
+
+	/** @param string|int|float|bool|list<string|int>|null $bound */
+	public static function pending(Check $code, string|int|float|bool|array|null $bound = null): self
+	{
+		return new self(ValidationStatus::Pending, $code, $bound);
 	}
 
 	/**
-	 * @param string|int|float|bool|list<string|int>|null $bound
-	 */
-	public static function pass(
-		string $name,
-		?Part $part = null,
-		string|int|float|bool|array|null $bound = null,
-	): self {
-		return new self(ValidationStatus::Passed, $name, $part, $bound);
-	}
-
-	/**
-	 * @param string|int|float|bool|list<string|int>|null $bound
-	 */
-	public static function fail(
-		string $name,
-		?Part $part = null,
-		string|int|float|bool|array|null $bound = null,
-	): self {
-		return new self(ValidationStatus::Failed, $name, $part, $bound);
-	}
-
-	/**
-	 * @param string|int|float|bool|list<string|int>|null $bound
-	 */
-	public static function skip(
-		string $name,
-		?Part $part = null,
-		string|int|float|bool|array|null $bound = null,
-	): self {
-		return new self(ValidationStatus::Skipped, $name, $part, $bound);
-	}
-
-	/**
-	 * Not judged yet: a field resolved to draw a form, carrying the limit it will apply.
+	 * Whether this is the verdict of the check asked about: the same case, or the same wire name.
 	 *
-	 * @param string|int|float|bool|list<string|int>|null $bound
+	 * @see Constraint::is() for why a case is matched by identity
 	 */
-	public static function pending(
-		string $name,
-		?Part $part = null,
-		string|int|float|bool|array|null $bound = null,
-	): self {
-		return new self(ValidationStatus::Pending, $name, $part, $bound);
+	public function is(Check|string $check): bool
+	{
+		return $check instanceof Check ? $this->code === $check : $this->name === $check;
 	}
 
-	/**
-	 * `{"name": …, "status": …}`, with `part` and `bound` when there is one.
-	 *
-	 * Absent rather than null, so a reader asks one question — is it there — and never has to
-	 * tell "no limit" from "a limit of nothing". A bound of `0` or `false` is a limit and is
-	 * written.
-	 *
-	 * @return array{name: string, status: string, part?: string, bound?: string|int|float|bool|list<string|int>}
-	 */
 	public function jsonSerialize(): array
 	{
 		$written = ['name' => $this->name, 'status' => Json\Encode::status($this->status)];

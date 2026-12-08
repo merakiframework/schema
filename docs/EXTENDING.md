@@ -15,6 +15,7 @@ An ISBN field. Sixty lines, in your own namespace, touching nothing in `meraki/s
 ```php
 namespace Acme;
 
+use Acme\Isbn\Check;
 use Acme\Isbn\Value;
 use Meraki\Schema\AtomicField;
 use Meraki\Schema\Field\Constraint;
@@ -66,11 +67,30 @@ final readonly class Isbn extends AtomicField
             // Returning null from a check means "nothing was asked", so it reports Skipped
             // rather than passing vacuously.
             new Constraint(
-                'isbn13',
+                Check::Isbn13,
                 fn(Value $v): ?bool => $this->thirteenOnly ? strlen($v->isbn) === 13 : null,
                 $this->thirteenOnly,
             ),
         );
+    }
+}
+```
+
+its checks, one case per constraint — the value is the name a verdict reports under and a
+language pack words it by, the case is what code names it with:
+
+```php
+namespace Acme\Isbn;
+
+use Meraki\Schema\Field;
+
+enum Check: string implements Field\Check
+{
+    case Isbn13 = 'isbn13';
+
+    public function part(): null     // an ISBN is one thing; a check about a part names it
+    {
+        return null;
     }
 }
 ```

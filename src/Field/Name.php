@@ -99,8 +99,8 @@ final readonly class Name extends AtomicField
 	protected function defineConstraints(): Constraint\Set
 	{
 		return new Constraint\Set(
-			new Constraint('minLength', $this->meetsMinLength(...), $this->minLength),
-			new Constraint('maxLength', $this->meetsMaxLength(...), $this->maxLength),
+			new Constraint(Name\Check::MinLength, $this->meetsMinLength(...), $this->minLength),
+			new Constraint(Name\Check::MaxLength, $this->meetsMaxLength(...), $this->maxLength),
 		);
 	}
 

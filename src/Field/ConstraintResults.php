@@ -34,12 +34,12 @@ final class ConstraintResults extends AggregatedValidationResult
 	}
 
 	/**
-	 * One verdict, by the name it was reported under.
+	 * One verdict, by its check — the case, or its wire name.
 	 */
-	public function named(string $name): ?ConstraintValidationResult
+	public function named(Check|string $check): ?ConstraintValidationResult
 	{
 		foreach ($this->results as $result) {
-			if ($result->name === $name) {
+			if ($result->is($check)) {
 				return $result;
 			}
 		}

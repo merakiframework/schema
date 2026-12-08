@@ -5,6 +5,7 @@ namespace Meraki\Schema;
 
 use Meraki\Schema\Exception\Unwritable;
 use Meraki\Schema\Field\ConstraintValidationResult;
+use Meraki\Schema\Field\Text;
 use Brick\DateTime\Instant;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -41,26 +42,23 @@ final class SchemaValidationResultTest extends AggregatedValidationResultTestCas
 	 */
 	public function createPassedResult(): ConstraintValidationResult
 	{
-		return ConstraintValidationResult::pass('passed' . self::$seq++);
+		return ConstraintValidationResult::pass(Text\Check::MinLength);
 	}
 
 	public function createFailedResult(): ConstraintValidationResult
 	{
-		return ConstraintValidationResult::fail('failed' . self::$seq++);
+		return ConstraintValidationResult::fail(Text\Check::MaxLength);
 	}
 
 	public function createSkippedResult(): ConstraintValidationResult
 	{
-		return ConstraintValidationResult::skip('skipped' . self::$seq++);
+		return ConstraintValidationResult::skip(Text\Check::Pattern);
 	}
 
 	public function createPendingResult(): ConstraintValidationResult
 	{
-		return new ConstraintValidationResult(ValidationStatus::Pending, 'pending' . self::$seq++);
+		return ConstraintValidationResult::pending(Text\Check::MinLength);
 	}
-
-	/** Keeps constraint names distinct, so nothing here depends on two results being tellable apart. */
-	private static int $seq = 0;
 
 	#[Test]
 	public function it_carries_the_instant_the_request_was_judged_at(): void

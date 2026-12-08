@@ -241,17 +241,17 @@ $verdict = $field->validate()->get('minLength');
 // 2.0 — read the result
 $result   = $schema->validate($data);
 $resolved = $result->forField('username');
-$verdict  = $resolved->forConstraint('minLength');
+$verdict  = $resolved->forConstraint(Text\Check::MinLength);
 ```
 
 The bare `get()` lookups are all named for what they look up now:
 
 | `1.x` | `2.0` | Returns |
 | --- | --- | --- |
-| `$fieldResult->get('minLength')` | `$resolved->forConstraint('minLength')` | the verdict for one constraint |
+| `$fieldResult->get('minLength')` | `$resolved->forConstraint(Text\Check::MinLength)` | the verdict for one constraint |
 | — | `$schemaResult->forField('email')` | the result for one field |
 | — | `$item->forField('sku')` | one field of a collection item |
-| `$field->constraints->get('minLength')` | `$field->constraints->named('minLength')` | the constraint *definition* |
+| `$field->constraints->get('minLength')` | `$field->constraints->named(Text\Check::MinLength)` | the constraint *definition* |
 
 On a `ResolvedField`:
 
@@ -608,6 +608,31 @@ stand in for nothing with nothing.
 
 **If you implement `Field` directly,** add `treatsAsAbsent(mixed $given): bool`. A field that uses
 `Field\Definition` has it already.
+
+### A constraint is named by a case of its field's enum
+
+Every field names what it checks with an enum of its own, implementing `Field\Check`, the way it
+names its parts. The case's value is the name a verdict was always reported under, so a language
+pack, a resolution document and a stored rule see no change; code naming a constraint gets
+completion, and a misspelling no longer reads as a check the field does not make.
+
+```php
+$resolved->forConstraint(Text\Check::MinLength);      // was forConstraint('minLength'), which still works
+$field->constraints->named(Money\Check::MinAmount);
+$verdict->code;                                       // Money\Check::MinAmount; $verdict->name is 'minAmount'
+```
+
+A case is matched by identity: `Password\Check::MinLength` finds nothing on a text field, where
+`'minLength'` would.
+
+**If you wrote a field,** give it a `Check` enum and build each constraint from a case. The part a
+check concerns moves from the constraint to the case, so `Constraint` loses its `part` argument:
+
+| Was | Is |
+| --- | --- |
+| `new Constraint('isbn13', $check, $bound)` | `new Constraint(Isbn\Check::Isbn13, $check, $bound)` |
+| `new Constraint('postcode', $check, $bound, Part::PostalCode, $boundFor)` | `new Constraint(Check::Postcode, $check, $bound, $boundFor)`, with `Check::Postcode->part()` returning `Part::PostalCode` |
+| `ConstraintValidationResult::fail('isbn13', $part, $bound)` | `ConstraintValidationResult::fail(Isbn\Check::Isbn13, $bound)` |
 
 ### Rules
 

@@ -204,16 +204,20 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	}
 
 	/**
-	 * The result for one constraint, by the name it is reported under.
+	 * The result for one constraint, by its check.
+	 *
+	 * In code, pass the case: `forConstraint(Text\Check::MinLength)`. A misspelt case does not
+	 * compile, where a misspelt name is a `null` that looks exactly like a check the field does not
+	 * make. The wire name is still taken, for code reading it from a pack or a document.
 	 */
-	public function forConstraint(string $constraintName): ?ConstraintValidationResult
+	public function forConstraint(Field\Check|string $check): ?ConstraintValidationResult
 	{
-		if ($constraintName === '') {
+		if ($check === '') {
 			throw InvalidConstraint::lookedUpWithNoName();
 		}
 
 		foreach ($this->results as $result) {
-			if ($result instanceof ConstraintValidationResult && $result->name === $constraintName) {
+			if ($result instanceof ConstraintValidationResult && $result->is($check)) {
 				return $result;
 			}
 		}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field\Constraint;
 
 use Meraki\Schema\Exception\InvalidConstraint;
+use Meraki\Schema\Field\Check;
 use Meraki\Schema\Field\Constraint;
 use Meraki\Schema\Field\ConstraintValidationResult;
 use Countable;
@@ -90,11 +91,13 @@ final class Set implements IteratorAggregate, Countable
 	 * this hands back a constraint *definition*, that one a verdict about a value. `named()` also
 	 * reads as what it returns — the constraint named X — where the `for*()` methods read as what
 	 * they are looking up.
+	 *
+	 * Takes the case — `named(Text\Check::MinLength)` — or, for code speaking the wire, its name.
 	 */
-	public function named(string $name): ?Constraint
+	public function named(Check|string $check): ?Constraint
 	{
 		foreach ($this->constraints as $constraint) {
-			if ($constraint->name === $name) {
+			if ($constraint->is($check)) {
 				return $constraint;
 			}
 		}

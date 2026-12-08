@@ -146,7 +146,7 @@ once instead of once per constraint:
 $field = $schema->validate((object) ['email' => 'not an address'])->forField('email');
 
 $field->shape->wasUnreadable();                    // true
-$field->forConstraint('maxLength')->status->name;  // 'Skipped'
+$field->forConstraint(EmailAddress\Check::MaxLength)->status->name;  // 'Skipped'
 ```
 
 `missing` and `unreadable` are kept apart, because "this is required" and "this is not an email

@@ -278,31 +278,29 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 			// A part that was not sent is named, so a form marks the box. A part that was sent
 			// and cannot be read is a shape failure instead, as a bad amount is on Money — the
 			// value refuses it, and there is no half-readable card to report against.
-			$this->requirement('numberRequired', CreditCard\Part::Number),
-			$this->requirement('expiryRequired', CreditCard\Part::Expiry),
-			$this->requirement('nameRequired', CreditCard\Part::Name),
-			new Constraint('numberFormat', $this->hasAWellFormedNumber(...), null, CreditCard\Part::Number),
-			new Constraint('numberChecksum', $this->passesLuhn(...), null, CreditCard\Part::Number),
+			$this->requirement(CreditCard\Check::NumberRequired),
+			$this->requirement(CreditCard\Check::ExpiryRequired),
+			$this->requirement(CreditCard\Check::NameRequired),
+			new Constraint(CreditCard\Check::NumberFormat, $this->hasAWellFormedNumber(...), null),
+			new Constraint(CreditCard\Check::NumberChecksum, $this->passesLuhn(...), null),
 			// The bound is the instant it was judged against, so a message can say what "expired"
 			// was measured from rather than only that it was. Per request, because that is what a
 			// clock means.
 			new Constraint(
-				'expiryInFuture',
+				CreditCard\Check::ExpiryInFuture,
 				$this->hasNotExpired(...),
 				null,
-				CreditCard\Part::Expiry,
 				fn(mixed $value): string => (string) $this->evaluatedAt(),
 				timeRelative: true,
 			),
 			new Constraint(
-				'expiryWithinReach',
+				CreditCard\Check::ExpiryWithinReach,
 				$this->expiresWithinReach(...),
 				self::MAX_YEARS_AHEAD,
-				CreditCard\Part::Expiry,
 				timeRelative: true,
 			),
-			$this->requirement('securityCodeRequired', CreditCard\Part::SecurityCode),
-			new Constraint('securityCodeFormat', $this->hasAWellFormedSecurityCode(...), null, CreditCard\Part::SecurityCode),
+			$this->requirement(CreditCard\Check::SecurityCodeRequired),
+			new Constraint(CreditCard\Check::SecurityCodeFormat, $this->hasAWellFormedSecurityCode(...), null),
 		);
 	}
 
@@ -370,15 +368,15 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 	 * input a form should mark. A part that is optional or ignored leaves it unanswered, and its
 	 * bound says whether the part is required.
 	 */
-	private function requirement(string $name, CreditCard\Part $part): Constraint
+	private function requirement(CreditCard\Check $check): Constraint
 	{
+		$part = $check->part();
 		$required = $this->presenceOf($part) === Presence::Required;
 
 		return new Constraint(
-			$name,
+			$check,
 			static fn(Value $card): ?bool => $required ? ($card->parts()[$part->value] ?? null) !== null : null,
 			$required,
-			$part,
 		);
 	}
 
