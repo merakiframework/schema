@@ -79,11 +79,11 @@ final class SchemaMessagesTest extends TestCase
 
 		$this->assertSame(
 			'That is not a valid postal code for the country you chose.',
-			$english->messages->forPart('postal_code')->first,
+			$english->messages->forPart(Field\Address\Part::PostalCode)->first,
 		);
 		$this->assertSame(
 			'That is not a valid postcode for the country you chose.',
-			$australian->messages->forPart('postal_code')->first,
+			$australian->messages->forPart(Field\Address\Part::PostalCode)->first,
 		);
 	}
 

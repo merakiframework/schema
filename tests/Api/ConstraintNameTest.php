@@ -137,7 +137,7 @@ final class ConstraintNameTest extends TestCase
 		$failed = $money->validate((object)['currency' => 'AUD', 'amount' => '5.00'])->forConstraint('minAmount');
 
 		$this->assertSame('minAmount', $failed->name);
-		$this->assertSame('amount', $failed->part);
+		$this->assertSame(Field\Money\Part::Amount, $failed->part);
 	}
 
 	#[Test]
@@ -193,7 +193,7 @@ final class ConstraintNameTest extends TestCase
 
 		$this->assertTrue($failed->failed());
 		$this->assertNull($failed->bound);
-		$this->assertSame('street', $failed->part);
+		$this->assertSame(Field\Address\Part::Street, $failed->part);
 	}
 
 	private static function build(string $fqcn): Field

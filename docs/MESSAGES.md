@@ -20,7 +20,7 @@ $schema->add($schema->createAddressField('billing', ['AU']));
 
 $result = $schema->validate($data, locale: 'en-AU', messages: $provider);
 
-$result->forField('billing')->messages->forPart('postal_code')->first;
+$result->forField('billing')->messages->forPart(Address\Part::PostalCode)->first;
 // "That is not a valid postcode for the country you chose."
 ```
 
@@ -189,16 +189,17 @@ named parts gives a [`PartedSet`](../src/Message/PartedSet.php), which adds:
 
 ```php
 $messages->whole;               // wrong with the value itself — an unreadable address
-$messages->parts;               // the parts that have something wrong, in declared order
-$messages->forPart('postal_code');
+$messages->parts;               // the parts that have something wrong, as cases, in declared order
+$messages->forPart(Address\Part::PostalCode);
 ```
 
 Deciding the shape from the *results* would mean an address that happened to fail only on the whole
 value came back flat, and a consumer that checked the type once would break on the request that
 failed the other way.
 
-`forPart()` refuses a part the value does not have, rather than answering emptily. "No messages" is
-a legitimate answer for a part that is fine, so a typo that returned it would be invisible forever.
+`forPart()` refuses a part the value does not have, rather than answering emptily. A case cannot be
+misspelt, but it can come from another kind of value, and "no messages" is a legitimate answer for a
+part that is fine, so asking an address about a phone number's part would hide the mistake forever.
 
 Every row of a collection carries its own:
 

@@ -162,7 +162,7 @@ $failed = $field->getFailedConstraints()->getFirst();
 
 $failed->name;    // 'minLength'
 $failed->bound;   // 3
-$failed->part;    // 'postal_code', or null for the whole value
+$failed->part;    // Address\Part::PostalCode, or null for the whole value
 ```
 
 That is enough to write your own sentence, and plenty of applications should. For the rest, wording
@@ -182,7 +182,7 @@ $provider = Mf2Provider::fromPackage('meraki/schema-language-english');
 
 $result = $schema->validate($data, locale: 'en-AU', messages: $provider);
 
-$result->forField('billing')->messages->forPart('postal_code')->first;
+$result->forField('billing')->messages->forPart(Address\Part::PostalCode)->first;
 // "That is not a valid postcode for the country you chose."
 ```
 
@@ -281,15 +281,19 @@ rule is added.
 A rule can compare two *fields*, whole or part by part:
 
 ```php
+use Meraki\Schema\Field\Address;
 use Meraki\Schema\ValueScope;
 
 // is the shipping address the billing address?
 $schema->when(ValueScope::of('shipping'))->equals(ValueScope::of('billing'));
 
 // are they at least in the same country?
-$schema->when(ValueScope::of('shipping', 'country'))
-    ->equals(ValueScope::of('billing', 'country'));
+$schema->when(ValueScope::of('shipping', Address\Part::Country))
+    ->equals(ValueScope::of('billing', Address\Part::Country));
 ```
+
+A part is named by its case, `Address\Part::Country`, so an IDE completes it and a misspelling does
+not compile.
 
 Rules are checked when they are **written**, not when they fire — a field that does not exist, a
 part that is misspelled, or a value the target field could never hold all raise at `addRule()`.

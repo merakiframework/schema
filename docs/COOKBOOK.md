@@ -148,7 +148,7 @@ $failed = $field->getFailedConstraints()->getFirst();
 
 $failed->name;    // 'minLength'
 $failed->bound;   // 10  — the limit that applied, ready to interpolate
-$failed->part;    // null, or 'postal_code' for part of a structured value
+$failed->part;    // null, or Address\Part::PostalCode for part of a structured value
 ```
 
 **Shape and constraints are different questions.** If a value could not be read at all, the
@@ -277,7 +277,7 @@ part they concern:
 $field = $result->forField('billing');
 
 $field->value->postalCode;                            // the parsed value, part by part
-$field->getFailedConstraints()->getFirst()->part;     // 'postal_code'
+$field->getFailedConstraints()->getFirst()->part;     // Address\Part::PostalCode
 ```
 
 So a renderer can attach each error to the right input instead of piling them above the fieldset.
@@ -318,8 +318,8 @@ $schema->addRule(
 
 // are they at least in the same country?
 $schema->addRule(
-    $schema->when(ValueScope::of('shipping', 'country'))
-        ->notEquals(ValueScope::of('billing', 'country'))
+    $schema->when(ValueScope::of('shipping', Address\Part::Country))
+        ->notEquals(ValueScope::of('billing', Address\Part::Country))
         ->then($customsNote->makeRequired()),
 );
 ```
@@ -427,7 +427,7 @@ $result = $schema->validate($input, locale: 'en-AU', messages: $provider);
 $result->forField('username')->messages->first;
 // "Use at least 3 characters."
 
-$result->forField('billing')->messages->forPart('postal_code')->first;
+$result->forField('billing')->messages->forPart(Address\Part::PostalCode)->first;
 // "That is not a valid postcode for the country you chose."
 ```
 

@@ -151,9 +151,9 @@ abstract class Comparison implements Condition, Scoped
 
 		$owner = $resolver->resolve(new ValueScope($this->scope->in));
 
-		return $owner instanceof Field\HasParts
-			? $owner->canonicalPartValue($this->scope->part, $expected)
-			: $expected;
+		$part = $owner instanceof Field\HasParts ? $owner::partType()::tryFrom($this->scope->part) : null;
+
+		return $part === null ? $expected : $owner->canonicalPartValue($part, $expected);
 	}
 
 	/**

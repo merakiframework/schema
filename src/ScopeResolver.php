@@ -207,7 +207,8 @@ final class ScopeResolver
 			throw InvalidScope::fieldHoldsNoParts((string) $field->name, $part);
 		}
 
-		if (!in_array($part, $parts, true)) {
+		// A case cannot be misspelt, but a path read from a document names its part as text.
+		if (Field\ValueClass::partOf($field, $part) === null) {
 			throw InvalidScope::fieldHasNoSuchPart((string) $field->name, $part, $parts);
 		}
 

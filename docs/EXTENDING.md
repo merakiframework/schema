@@ -153,8 +153,8 @@ There is deliberately no walk up the parent classes. A field extending `Text` do
 what `Text` means, and inheriting its wording would be a confident guess rather than a translation.
 
 If your value implements `HasParts`, your messages group by part with no further work —
-`Message\Set` reads the parts off the class, so `$messages->forPart('checksum')` works for a field
-this library has never heard of. See [MESSAGES.md](MESSAGES.md).
+`Message\Set` reads the parts off the class, so `$messages->forPart(Isbn\Part::Checksum)` works for
+a field this library has never heard of. See [MESSAGES.md](MESSAGES.md).
 
 ## The five things you must get right
 
@@ -251,7 +251,9 @@ Two optional interfaces:
   `matches` read. Leave it off where there should not be one: `Password\Value` and
   `CreditCard\Value` have no `__toString()` precisely so that no rule can read a secret.
 - [`Field\HasParts`](../src/Field/HasParts.php) — if your value is made of named parts, so a rule
-  can address one: `#/fields/isbn/value/registrant`.
+  can address one: `#/fields/isbn/value/registrant`. Name the parts with a string-backed enum
+  implementing [`Field\Part`](../src/Field/Part.php), using [`Field\NamesParts`](../src/Field/NamesParts.php),
+  and return it from `partType()`. Each case's value is the key your record is submitted with.
 
 ## Wiring it in
 

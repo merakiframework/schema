@@ -59,7 +59,7 @@ abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 		$parted = Field\ValueClass::hasParts($field);
 
 		if ($translator === null) {
-			return $parted ? new PartedSet(new FlatSet(), [], Field\ValueClass::partNamesOf($field)) : new FlatSet();
+			return $parted ? new PartedSet(new FlatSet(), [], Field\ValueClass::partsOf($field)) : new FlatSet();
 		}
 
 		$whole = [];
@@ -83,7 +83,7 @@ abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 			if ($constraint->part === null) {
 				$whole[] = $said;
 			} else {
-				$byPart[$constraint->part][] = $said;
+				$byPart[(string) $constraint->part->value][] = $said;
 			}
 		}
 
@@ -100,7 +100,7 @@ abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 		return new PartedSet(
 			new FlatSet(...$whole),
 			array_map(static fn(array $said): FlatSet => new FlatSet(...$said), $byPart),
-			Field\ValueClass::partNamesOf($field),
+			Field\ValueClass::partsOf($field),
 		);
 	}
 

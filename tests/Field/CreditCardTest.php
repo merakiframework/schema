@@ -90,14 +90,14 @@ final class CreditCardTest extends FieldTestCase
 	public function each_constraint_names_the_part_it_is_about(): void
 	{
 		$expected = [
-			'numberRequired' => 'number',
-			'expiryRequired' => 'expiry',
-			'numberFormat' => 'number',
-			'numberChecksum' => 'number',
-			'expiryInFuture' => 'expiry',
-			'expiryWithinReach' => 'expiry',
-			'nameRequired' => 'name',
-			'securityCodeFormat' => 'security_code',
+			'numberRequired' => CreditCard\Part::Number,
+			'expiryRequired' => CreditCard\Part::Expiry,
+			'numberFormat' => CreditCard\Part::Number,
+			'numberChecksum' => CreditCard\Part::Number,
+			'expiryInFuture' => CreditCard\Part::Expiry,
+			'expiryWithinReach' => CreditCard\Part::Expiry,
+			'nameRequired' => CreditCard\Part::Name,
+			'securityCodeFormat' => CreditCard\Part::SecurityCode,
 		];
 
 		foreach ($this->createField()->constraints as $constraint) {
@@ -171,7 +171,7 @@ final class CreditCardTest extends FieldTestCase
 		$failed = $this->createField()->validate((object) self::card(without: $missing))->forConstraint($constraint);
 
 		$this->assertTrue($failed->failed(), $constraint);
-		$this->assertSame($missing, $failed->part);
+		$this->assertSame($missing, $failed->part?->value);
 	}
 
 	/** @return array<string, array{string, string}> */

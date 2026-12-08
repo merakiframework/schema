@@ -6,6 +6,7 @@ namespace Meraki\Schema\Field\PhoneNumber;
 use Meraki\Schema\Comparison\Equality;
 use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Field\HasParts;
+use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
 use libphonenumber\NumberParseException;
@@ -73,12 +74,12 @@ final readonly class Value implements ParsedValue, HasParts
 		}
 
 		$parts = get_object_vars($number);
-		$unknown = array_diff(array_keys($parts), self::partNames());
+		$unknown = array_diff(array_keys($parts), Part::names());
 
 		// Raised, not reported: a port still sending `e164` — which was a part until it stopped
 		// being one — is a port that needs changing, not a request that needs a message.
 		if ($unknown !== []) {
-			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), self::partNames());
+			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), Part::names());
 		}
 
 		// A part that was sent and holds nothing is unreadable, not absent — the rule every
@@ -188,24 +189,10 @@ final readonly class Value implements ParsedValue, HasParts
 		return $this->toE164() ?? '';
 	}
 
-	/**
-	 * The parts as they arrive: a number and the country to read it in.
-	 *
-	 * These used to be `country` and `e164`, which is what the value *holds* rather than what it
-	 * is *given* — so a port could not derive its input names from them, and
-	 * `PartedSet::forPart('number')` raised on the one part a form definitely renders. Every
-	 * other value here names its input keys, and this is no longer the exception.
-	 *
-	 * E.164 has not gone anywhere; it is {@see self::toE164()}, a derived reading rather than a
-	 * part. The region libphonenumber resolved the number to is also still readable, as
-	 * {@see self::$number}, but `country` here is the country that was *submitted* — those differ
-	 * only for input the value would have refused anyway.
-	 *
-	 * @return list<string>
-	 */
-	public static function partNames(): array
+	/** @return class-string<Part> */
+	public static function partType(): string
 	{
-		return ['number', 'country'];
+		return Part::class;
 	}
 
 	/**
@@ -224,14 +211,8 @@ final readonly class Value implements ParsedValue, HasParts
 	 * with. {@see \Meraki\Schema\Field\Address\Value::canonicalPartValue()} is the one that
 	 * has work to do.
 	 */
-	public function canonicalPartValue(string $part, mixed $expected): mixed
+	public function canonicalPartValue(FieldPart $part, mixed $expected): mixed
 	{
 		return $expected;
-	}
-
-	/** Every part here is one string. @see HasParts::listParts() */
-	public static function listParts(): array
-	{
-		return [];
 	}
 }

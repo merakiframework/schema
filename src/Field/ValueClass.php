@@ -54,32 +54,55 @@ final class ValueClass
 	}
 
 	/**
+	 * The enum naming the field's value's parts, or null when its value is one thing.
+	 *
+	 * @return class-string<Part>|null
+	 */
+	public static function partTypeOf(Field $field): ?string
+	{
+		$class = self::of($field);
+
+		return ($class !== null && is_a($class, HasParts::class, true)) ? $class::partType() : null;
+	}
+
+	/**
 	 * Every part the field's value has, in the order the value declares them; empty when it has
 	 * none.
+	 *
+	 * @return list<Part>
+	 */
+	public static function partsOf(Field $field): array
+	{
+		$type = self::partTypeOf($field);
+
+		return $type === null ? [] : $type::cases();
+	}
+
+	/**
+	 * Every part the field's value has, named as it arrives, in the order the value declares them;
+	 * empty when it has none.
 	 *
 	 * @return list<string>
 	 */
 	public static function partNamesOf(Field $field): array
 	{
-		$class = self::of($field);
+		$type = self::partTypeOf($field);
 
-		return ($class !== null && is_a($class, HasParts::class, true)) ? $class::partNames() : [];
+		return $type === null ? [] : $type::names();
 	}
 
 	/**
-	 * The parts the field's value holds as a *list* rather than as one string.
+	 * The case a part name stands for in the field's value, or null when the value has no such
+	 * part — or no parts at all.
 	 *
-	 * Asked where a rule is written, so it has to be answerable without a value — which is why
-	 * {@see HasParts::listParts()} is static. A list has no order, so an ordered comparison
-	 * against one is refused there rather than quietly never firing.
-	 *
-	 * @return list<string>
+	 * A path read from a document names its part as text, so this is where that text becomes the
+	 * case code would have written.
 	 */
-	public static function listPartsOf(Field $field): array
+	public static function partOf(Field $field, string $name): ?Part
 	{
-		$class = self::of($field);
+		$type = self::partTypeOf($field);
 
-		return ($class !== null && is_a($class, HasParts::class, true)) ? $class::listParts() : [];
+		return $type === null ? null : $type::tryFrom($name);
 	}
 
 	/** @return class-string|null */

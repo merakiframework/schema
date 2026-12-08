@@ -149,7 +149,7 @@ abstract readonly class Scope implements Stringable
 			0 => new FieldScope($in),
 			1 => $tail[0] === ValueScope::SEGMENT ? new ValueScope($in) : new PropertyScope($in, $tail[0]),
 			2 => $tail[0] === ValueScope::SEGMENT
-				? new PartScope($in, $tail[1])
+				? PartScope::named($in, $tail[1])
 				: throw InvalidScope::formatIsIncorrectForTargetingAValuePart(
 					$path,
 					self::FIELD_COLLECTION,
@@ -170,7 +170,7 @@ abstract readonly class Scope implements Stringable
 	public function rootedAt(Scope\Locator $in): self
 	{
 		return match (true) {
-			$this instanceof PartScope => new PartScope($in, $this->part),
+			$this instanceof PartScope => PartScope::named($in, $this->part),
 			$this instanceof PropertyScope => new PropertyScope($in, $this->property),
 			$this instanceof ValueScope => new ValueScope($in),
 			default => new FieldScope($in),

@@ -10,6 +10,29 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A rule about a subdivision no longer stops a request without a country
+
+`e181f2b8` · 2026-12-08
+
+d255398 let an address arrive without a country, so a form part-way
+through could name the empty box instead of calling the whole address
+unreadable. canonicalPartValue() was not told: it still resolved a rule's
+expectation against the address's country, and a rule such as
+
+    when(PartScope::of('billing', 'subdivision'))->equals('QLD')
+
+handed null to Requirements::subdivisionCodeIn(string), which threw a
+TypeError out of validate() on exactly the half-filled form that commit
+was for. Every subdivision test submitted a country, so nothing caught it.
+
+With no country there is nothing to resolve against, and the stored
+subdivision is already kept as submitted for the same reason, so the
+expectation is now kept as written too. Both sides compare as typed: 'QLD'
+matches 'QLD', and 'Queensland' does not, until a country arrives and
+both are canonicalised again.
+
+Ported from the draft in #1, where it was found.
+
 ### Plan skipping a wizard step whose answers are all prefilled
 
 `21016b8c` · 2026-12-08

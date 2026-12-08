@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+
+namespace Meraki\Schema\Field;
+
+use BackedEnum;
+
+/**
+ * One named part of a structured value: an amount's currency, an address's postcode.
+ *
+ * Each kind of value names its parts with a string-backed enum, `Address\Part::PostalCode`, and a
+ * case's value is the part's name as it arrives and as it is reported: `postal_code`. That is the
+ * key submitted input uses, the segment a {@see \Meraki\Schema\PartScope} path holds, and the
+ * `part.*` key a language pack words. So code names a part with a case, which an IDE completes and
+ * static analysis checks, and anything stored or sent names it with the case's value.
+ *
+ * Only an enum can implement this, because it extends {@see \BackedEnum}.
+ *
+ * The enum is the one place a part is described. Whether it holds a list is a fact about the part
+ * rather than about any field, so it is declared here and read from here.
+ */
+interface Part extends BackedEnum
+{
+	/**
+	 * Whether this part holds a list of entries rather than one.
+	 *
+	 * An address's street is one of up to three lines, and nothing here joins them into delimited
+	 * text. A list has no order, so a rule asking `isAtLeast()` of one is refused where it is
+	 * written, and the textual verbs ask their question of each entry instead.
+	 */
+	public function isList(): bool;
+
+	/**
+	 * Every case's value, in the order the cases are declared. {@see NamesParts} implements it.
+	 *
+	 * @return list<string>
+	 */
+	public static function names(): array;
+}

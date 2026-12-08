@@ -6,6 +6,7 @@ namespace Meraki\Schema\Field\CreditCard;
 use Meraki\Schema\Comparison\Equality;
 use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Field\HasParts;
+use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
 use Brick\DateTime\DateTimeException;
@@ -71,12 +72,12 @@ final readonly class Value implements ParsedValue, HasParts
 	public function __construct(#[SensitiveParameter] object $card)
 	{
 		$parts = get_object_vars($card);
-		$unknown = array_diff(array_keys($parts), self::partNames());
+		$unknown = array_diff(array_keys($parts), Part::names());
 
 		// Raised, not reported. Only the key *names* reach the message — never a value, on a
 		// type where a value is a card number.
 		if ($unknown !== []) {
-			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), self::partNames());
+			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), Part::names());
 		}
 
 		// Absent or not a string is null. A part that was *sent* and holds nothing is unreadable
@@ -214,16 +215,10 @@ final readonly class Value implements ParsedValue, HasParts
 		return $this->number !== null && $this->expiry !== null && $this->name !== null;
 	}
 
-	/**
-	 * The number and the security code are here because a part scope reads what the field
-	 * holds, and withholding them would only send a caller to the properties instead. Nothing
-	 * about a part scope makes a card safe to log — see this class's note on that.
-	 *
-	 * @return list<string>
-	 */
-	public static function partNames(): array
+	/** @return class-string<Part> */
+	public static function partType(): string
 	{
-		return ['number', 'expiry', 'name', 'security_code'];
+		return Part::class;
 	}
 
 	/**
@@ -244,14 +239,8 @@ final readonly class Value implements ParsedValue, HasParts
 	 * with. {@see \Meraki\Schema\Field\Address\Value::canonicalPartValue()} is the one that
 	 * has work to do.
 	 */
-	public function canonicalPartValue(string $part, mixed $expected): mixed
+	public function canonicalPartValue(FieldPart $part, mixed $expected): mixed
 	{
 		return $expected;
-	}
-
-	/** Every part here is one string. @see HasParts::listParts() */
-	public static function listParts(): array
-	{
-		return [];
 	}
 }

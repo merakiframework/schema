@@ -9,6 +9,7 @@ use Meraki\Schema\Comparison\Order;
 use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Exception\IncomparableValues;
 use Meraki\Schema\Field\HasParts;
+use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
 use Brick\Math\BigDecimal;
@@ -62,13 +63,13 @@ final readonly class Value implements ParsedValue, HasParts, Comparable
 	public function __construct(object $money)
 	{
 		$parts = get_object_vars($money);
-		$unknown = array_diff(array_keys($parts), self::partNames());
+		$unknown = array_diff(array_keys($parts), Part::names());
 
 		// Raised, not reported. A key nobody declared is a port writing to the wrong contract,
 		// and `ammount` is wrong on every request for every user — see
 		// {@see \Meraki\Schema\Exception\BrokenInputContract} for why that is not a shape failure.
 		if ($unknown !== []) {
-			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), self::partNames());
+			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), Part::names());
 		}
 
 		// A part that was *sent* and holds nothing is unreadable, not absent — the same rule
@@ -204,16 +205,10 @@ final readonly class Value implements ParsedValue, HasParts, Comparable
 		return Order::of($this->amount->compareTo($other->amount));
 	}
 
-	/**
-	 * The two halves, which are the whole of what money is. A rule comparing currencies
-	 * across two fields — "is the refund in the currency they paid in" — is the case this exists
-	 * for.
-	 *
-	 * @return list<string>
-	 */
-	public static function partNames(): array
+	/** @return class-string<Part> */
+	public static function partType(): string
 	{
-		return ['currency', 'amount'];
+		return Part::class;
 	}
 
 	/**
@@ -232,14 +227,8 @@ final readonly class Value implements ParsedValue, HasParts, Comparable
 	 * with. {@see \Meraki\Schema\Field\Address\Value::canonicalPartValue()} is the one that
 	 * has work to do.
 	 */
-	public function canonicalPartValue(string $part, mixed $expected): mixed
+	public function canonicalPartValue(FieldPart $part, mixed $expected): mixed
 	{
 		return $expected;
-	}
-
-	/** Every part here is one string. @see HasParts::listParts() */
-	public static function listParts(): array
-	{
-		return [];
 	}
 }
