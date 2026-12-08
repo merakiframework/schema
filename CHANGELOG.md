@@ -10,6 +10,20 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A rule sees a prefill where nothing was submitted
+
+`476b45d6` · 2026-12-07
+
+A rule asks about the value a field will be judged on, so it follows the
+field's own precedence: what was submitted, else the prefill, else the
+authored default. It used to skip the prefill. A default switched a rule
+on, and so did a submitted answer, but a prefill did not. So a returning
+customer whose saved contact method was email was still shown the phone
+field, which then vanished once they sent the form. The first page now
+matches what will be judged.
+
+A prefilled list's row rules already saw its rows, and still do.
+
 ### Check documents against the format's main branch
 
 `998adffc` · 2026-12-07
