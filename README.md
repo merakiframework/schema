@@ -44,7 +44,7 @@ $result->anyFailed();   // false
 | Package | Responsibility |
 | --- | --- |
 | [`meraki/schema`](https://github.com/merakiframework/schema) | Define and validate schemas (this package) |
-| [`schema-spec`](https://github.com/merakiframework/schema-spec) | The JSON document formats — a definition, and the resolution of one request — as JSON Schema, shared by every implementation |
+| [`schema-spec`](https://github.com/merakiframework/schema-spec) | The document formats — a definition, the resolution of one request, and a language pack — as JSON Schema, shared by every implementation, with the checker a pack runs in its own CI |
 | [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a form, normalize request input, produce messages |
 
 ## Why this library

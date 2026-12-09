@@ -5,14 +5,16 @@ declare(strict_types=1);
 /**
  * Checks a language pack, and says what one may contain.
  *
- * A pack is data with no PHP in it, so this is what stands in for a compiler. It is meant to run in
- * the pack's own CI:
+ * A pack is data with no PHP in it, so this is what stands in for a compiler, reading the
+ * vocabulary off this library's classes:
  *
  *     composer require --dev meraki/schema
  *     vendor/bin/schema-lang validate .
  *
  * which is why it looks for an autoloader in the places a dev dependency finds itself in, rather
- * than assuming it is being run from this repository.
+ * than assuming it is being run from this repository. A pack's own CI can use the format's checker
+ * instead, which needs nothing but meraki/schema-spec: `vendor/bin/check-language-pack . --strict`.
+ * A test holds the two to the same verdict.
  */
 
 use Meraki\Schema\Message\Mf2\PackValidator;
