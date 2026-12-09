@@ -146,6 +146,18 @@ final class PackValidatorTest extends TestCase
 	}
 
 	#[Test]
+	public function a_pack_is_incomplete_without_the_words_a_sentence_is_built_from(): void
+	{
+		// Without them a list is joined with ", " and " or ", and a yes-or-no bound reads "true" or
+		// "false": English, in the middle of a sentence in any other language.
+		$missing = $this->missing("@locale = en\nminLength = Too short.");
+
+		foreach (Vocabulary::FIXED_KEYS as $word) {
+			$this->assertContains($word, $missing['en']);
+		}
+	}
+
+	#[Test]
 	public function the_vocabulary_is_read_from_the_classes_rather_than_kept_as_a_list(): void
 	{
 		// So it cannot go stale. A constraint added to a field is a key a pack may define the same
@@ -176,13 +188,29 @@ final class PackValidatorTest extends TestCase
 	/** @return list<string> */
 	private function check(string $source): array
 	{
+		return $this->inPack($source, fn(string $pack): array => $this->validator->check($pack));
+	}
+
+	/** @return array<string, list<string>> */
+	private function missing(string $source): array
+	{
+		return $this->inPack($source, fn(string $pack): array => $this->validator->missing($pack));
+	}
+
+	/**
+	 * @template T
+	 * @param \Closure(string): T $read
+	 * @return T
+	 */
+	private function inPack(string $source, \Closure $read): mixed
+	{
 		$directory = sys_get_temp_dir() . '/meraki-pack-' . bin2hex(random_bytes(6));
 
 		mkdir($directory);
 		file_put_contents($directory . '/en.mfr', $source);
 
 		try {
-			return $this->validator->check($directory);
+			return $read($directory);
 		} finally {
 			unlink($directory . '/en.mfr');
 			rmdir($directory);
