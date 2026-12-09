@@ -247,12 +247,30 @@ final class ResolutionDocumentTest extends TestCase
 			'security_code' => '737',
 		]]));
 
-		$this->assertStringNotContainsString('4111', $json);
-		$this->assertStringNotContainsString('737', $json);
+		// Compared value by value, not as one string: the document also carries a timestamp and a
+		// hash, whose digits are anybody's, so "737" can turn up in them by chance.
+		$written = self::scalarsIn(json_decode($json, true));
+
+		$this->assertNotContains('737', $written);
+		$this->assertEmpty(preg_grep('/4111\D?1111\D?1111\D?1111/', $written));
 		$this->assertSame(
 			['expiry' => '2030-12', 'name' => 'J Citizen'],
 			json_decode($json, true)['fields'][0]['given'],
 		);
+	}
+
+	/**
+	 * Every value a decoded document holds, as text, however deep.
+	 *
+	 * @return list<string>
+	 */
+	private static function scalarsIn(mixed $decoded): array
+	{
+		if (is_array($decoded)) {
+			return array_merge([], ...array_map(self::scalarsIn(...), array_values($decoded)));
+		}
+
+		return is_scalar($decoded) ? [(string) $decoded] : [];
 	}
 
 	/**
