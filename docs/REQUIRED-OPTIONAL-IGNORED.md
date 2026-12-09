@@ -134,7 +134,10 @@ In order, the first that has something to say:
 
 1. **Whether the part is essential.** An address's country, a card's number and expiry, and
    every part of an amount of money, a phone number and a file. The value is not that kind of
-   value without them, so they are always required, and nothing can say otherwise.
+   value without them, so they are always required, and nothing can say otherwise. One that is
+   not given leaves half a value: the shape is `incomplete` and names the part, rather than a
+   `<part>Required` constraint failing, and nothing else is judged until it arrives. A file has
+   no half: its parts come from whatever received the upload, so a missing one is unreadable.
 2. **A rule**, for one request.
 3. **The author**, with `makePartRequired()`, `makePartOptional()` or `ignorePart()`.
 4. **The kind of value.** For an address, the country's own format: a part it requires is

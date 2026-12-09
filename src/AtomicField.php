@@ -5,6 +5,8 @@ namespace Meraki\Schema;
 
 use Meraki\Schema\Field\ConstraintValidationResult;
 use Meraki\Schema\Field\Definition;
+use Meraki\Schema\Field\Input;
+use Meraki\Schema\Field\ParsedValue;
 use Meraki\Schema\Field\ShapeValidationResult;
 use Meraki\Schema\Field\Unreceived;
 
@@ -76,11 +78,12 @@ abstract readonly class AtomicField implements Field
 	 * Settles absence, then reads the input exactly once.
 	 *
 	 * `$raw` is what there was to read — the submission, or the authored default standing in for
-	 * it — and `null` means there was nothing. `$parsed` is what {@see Definition::parse()} made
-	 * of it, and `null` there means it could not be read. The two nulls are different facts, which
-	 * is why they are carried separately rather than collapsed into one value.
+	 * it — and `null` means there was nothing. `$read` is what {@see Definition::parse()} made
+	 * of it — a value, or the {@see Input} a value is made from — and `null` there means it could
+	 * not be read. The two nulls are different facts, which is why they are carried separately
+	 * rather than collapsed into one value.
 	 *
-	 * @return array{mixed, mixed}
+	 * @return array{mixed, ParsedValue|Input|null}
 	 */
 	private function read(mixed $given): array
 	{
@@ -100,13 +103,13 @@ abstract readonly class AtomicField implements Field
 		PrefillPolicy $policy = PrefillPolicy::Checked,
 	): AggregatedValidationResult {
 		// Read once here rather than through resolve(), which would parse twice.
-		[$raw, $parsed] = $this->read($given);
+		[$raw, $read] = $this->read($given);
 		$source = $this->sourceOf($given, $givenAs);
 
-		// `$parsed`, not `$parsed ?? $raw`: a value is what the field made of the input, and `null`
-		// when it could make nothing of it. What was sent is on `$given`.
-		return (new ResolvedField($this, $given, $parsed, $appliedOutcomes, $source, $this->evaluatedAt()))
-			->withResults(...$this->check($raw, $parsed, $source, $policy));
+		// The value, not `$read ?? $raw`: a value is what the field made of the input, and `null`
+		// when it could make nothing of it — half a value included. What was sent is on `$given`.
+		return (new ResolvedField($this, $given, self::valueFrom($read), $appliedOutcomes, $source, $this->evaluatedAt()))
+			->withResults(...$this->check($raw, $read, $source, $policy));
 	}
 
 	/**
@@ -114,17 +117,24 @@ abstract readonly class AtomicField implements Field
 	 *
 	 * Shape first: if there is no usable value, the constraints have nothing to speak to and are
 	 * skipped rather than failed, so an error report names the real problem once instead of once
-	 * per constraint.
+	 * per constraint. In order:
+	 *
+	 * 1. something sent that never arrived: *oversized* or *interrupted*;
+	 * 2. nothing to read: *missing*, or skipped when the field is optional;
+	 * 3. nothing readable: *unreadable*;
+	 * 4. half a value: *incomplete*, naming the parts that did not arrive;
+	 * 5. a prefill the application vouches for: passed, with the constraints waived;
+	 * 6. otherwise the constraints judge the value.
 	 *
 	 * @param mixed $raw what there was to read, or null when there was nothing
-	 * @param mixed $parsed what parse() made of it, or null when it could not be read
+	 * @param ParsedValue|Input|null $read what parse() made of it, or null when it could not be read
 	 * @param ValueSource $source where the judged value came from
 	 * @param PrefillPolicy $policy whether a prefilled value still has to satisfy the constraints
 	 * @return list<ConstraintValidationResult|ShapeValidationResult>
 	 */
 	protected function check(
 		mixed $raw,
-		mixed $parsed,
+		ParsedValue|Input|null $read,
 		ValueSource $source = ValueSource::Submitted,
 		PrefillPolicy $policy = PrefillPolicy::Checked,
 	): array {
@@ -144,7 +154,7 @@ abstract readonly class AtomicField implements Field
 			return [$shape, ...$this->constraints->allSkipped()];
 		}
 
-		if ($parsed === null) {
+		if ($read === null) {
 			// Something arrived and could not be read as this kind of value. The constraints have
 			// nothing to speak to, so they are skipped rather than failed — one report for one
 			// mistake, naming the real problem.
@@ -155,6 +165,18 @@ abstract readonly class AtomicField implements Field
 			return [ShapeValidationResult::unreadable(), ...$this->constraints->allSkipped()];
 		}
 
+		if ($read instanceof Input && $read->missingParts !== []) {
+			// Half a value. Every constraint is skipped, because none of them is written for half a
+			// value — that is the point of reading the parts first. The shape names the parts that
+			// did not arrive, each with the check a form shows beside its box.
+			//
+			// Before trust, deliberately: trust says a value meets the rules, and half of one is
+			// not a value whoever supplied it.
+			return [ShapeValidationResult::incomplete($read), ...$this->constraints->allSkipped()];
+		}
+
+		$parsed = self::valueFrom($read);
+
 		// A value the application vouches for, which the user was never asked about and could not
 		// fix. The shape still had to pass to get here — trust says a value meets the rules, not
 		// that the field can read it — but the rules themselves are waived.
@@ -164,7 +186,8 @@ abstract readonly class AtomicField implements Field
 
 		// The parsed value goes straight to the constraints, which is what makes their parameter
 		// types honest: `checkMinValue(Number\Value $value)` is given one by construction
-		// rather than hoping a gate ran first.
+		// rather than hoping a gate ran first. For a value made of parts it is the whole value,
+		// so a constraint on money never meets an amount with no currency.
 		//
 		// It is also what enforces parse()'s totality. Every accepted value in every test passes
 		// through this line, so a parse that raises fails the test that submitted the value —

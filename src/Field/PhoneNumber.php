@@ -5,6 +5,7 @@ namespace Meraki\Schema\Field;
 
 use Meraki\Schema\AtomicField;
 use Meraki\Schema\Exception\InvalidConfiguration;
+use Meraki\Schema\Field\PhoneNumber\Input;
 use Meraki\Schema\Field\PhoneNumber\Type;
 use Meraki\Schema\Field\PhoneNumber\Value;
 use Meraki\Schema\FieldName;
@@ -116,10 +117,10 @@ final readonly class PhoneNumber extends AtomicField
 	/**
 	 * @param NumberAndCountry $value
 	 */
-	protected function parse(mixed $value): Value
+	protected function parse(mixed $value): Input
 	{
 		if ($value instanceof Value) {
-			return $value;
+			return Input::of($value);
 		}
 
 		// An object is a record; an array is a list. A number and its country are named parts,
@@ -128,63 +129,37 @@ final readonly class PhoneNumber extends AtomicField
 			throw MalformedValue::of(Value::class, 'a phone number is submitted as a record with a number and a country');
 		}
 
-		return new Value($value);
+		return Input::from($value);
 	}
 
 	protected function defineConstraints(): Constraint\Set
 	{
 		return new Constraint\Set(
-			// A country chosen with nothing typed yet is the ordinary half-filled form, so the
-			// part is named rather than the whole value being called unreadable. The country has
-			// no counterpart here: a number cannot be read without one, so the value refuses it.
-			new Constraint(PhoneNumber\Check::NumberRequired, $this->hasANumber(...), true),
-			// A number cannot be read without one, so everything below depends on it.
-			new Constraint(PhoneNumber\Check::CountryRequired, $this->namesACountry(...), true),
+			// A number without its country, or a country with no number typed yet, is incomplete —
+			// the shape's to report, naming the half that is missing. Both of these are asked of a
+			// whole number.
 			new Constraint(PhoneNumber\Check::AllowedCountries, $this->isFromAnAllowedCountry(...), $this->allowedCountries),
 			new Constraint(PhoneNumber\Check::NumberType, $this->isAnAllowedType(...), $this->numberType->value),
 		);
 	}
 
-	private function hasANumber(Value $parsed): ?bool
-	{
-		// Skipped until there is a country, because without one the number could not be read
-		// whatever was typed — and "enter a number" is the wrong thing to tell somebody who
-		// entered one. `countryRequired` reports the thing that is actually blocking it, and
-		// one mistake earns one message.
-		if ($parsed->country === null) {
-			return null;
-		}
-
-		return $parsed->number !== null;
-	}
-
-	/** Whether a country was given at all. A number cannot be read without one. */
-	private function namesACountry(Value $parsed): bool
-	{
-		return $parsed->country !== null;
-	}
-
 	private function isFromAnAllowedCountry(Value $parsed): ?bool
 	{
-		$number = $parsed->number;
-
-		// Nothing was asked, or nothing to ask it of.
-		if ($this->allowedCountries === [] || $number === null) {
+		// Nothing was asked.
+		if ($this->allowedCountries === []) {
 			return null;
 		}
 
-		return in_array(self::util()->getRegionCodeForNumber($number), $this->allowedCountries, true);
+		return in_array(self::util()->getRegionCodeForNumber($parsed->number), $this->allowedCountries, true);
 	}
 
 	private function isAnAllowedType(Value $parsed): ?bool
 	{
-		$number = $parsed->number;
-
-		if ($this->numberType === Type::Any || $number === null) {
+		if ($this->numberType === Type::Any) {
 			return null;
 		}
 
-		return $this->numberType->matches(self::util()->getNumberType($number));
+		return $this->numberType->matches(self::util()->getNumberType($parsed->number));
 	}
 
 	/**

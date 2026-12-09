@@ -201,7 +201,7 @@ final class OrderedPartTest extends TestCase
 	public function a_part_is_handed_to_a_rule_as_its_own_type(): void
 	{
 		$money = Money\Value::of('AUD', '12.50');
-		$card = new CreditCard\Value((object) ['expiry' => '2026-09']);
+		$card = CreditCard\Value::of('4242424242424242', '2026-09');
 		$file = File\Value::of('cv.pdf', 'application/pdf', 2048);
 
 		$this->assertEquals(new Money\Amount(BigDecimal::of('12.50')), $money->parts()['amount']);
@@ -214,7 +214,7 @@ final class OrderedPartTest extends TestCase
 	public function the_value_keeps_its_own_types(): void
 	{
 		$this->assertInstanceOf(BigDecimal::class, Money\Value::of('AUD', '12.50')->amount);
-		$this->assertInstanceOf(LocalDate::class, new CreditCard\Value((object) ['expiry' => '2026-09'])->expiry);
+		$this->assertInstanceOf(LocalDate::class, CreditCard\Value::of('4242424242424242', '2026-09')->expiry);
 		$this->assertSame(2048, File\Value::of('cv.pdf', 'application/pdf', 2048)->size);
 	}
 

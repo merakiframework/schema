@@ -10,6 +10,14 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Restore a verdict's written shape and name BackedEnum in full
+
+`11265af1` · 2026-12-08
+
+The rewrite of ConstraintValidationResult dropped the docblock that says what jsonSerialize()
+writes, which PHPStan needs to know the array's shape, and Field\Check's {@see BackedEnum} did
+not resolve from its namespace.
+
 ### A constraint is named by a case of its field's enum
 
 `7f058d5d` · 2026-12-08

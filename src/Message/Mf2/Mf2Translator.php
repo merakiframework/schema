@@ -22,7 +22,7 @@ use Meraki\Schema\Message\Translator;
  * | For | Keys, in order |
  * | --- | --- |
  * | A shape failure | `EmailAddress.shape.unreadable`, `shape.unreadable` |
- * | A constraint failure | `Address.postal_code.postalCodeFormat`, `Address.postalCodeFormat`, `postal_code.postalCodeFormat`, `postalCodeFormat` |
+ * | A violation — a failed constraint, or a part an incomplete value arrived without | `Address.postal_code.postalCodeFormat`, `Address.postalCodeFormat`, `postal_code.postalCodeFormat`, `postalCodeFormat` |
  *
  * So a pack can write one sentence for every `minLength` in the library and then override it for
  * `Password`, which is a different kind of advice even though it is the same constraint. A rung
@@ -79,11 +79,11 @@ final class Mf2Translator implements Translator
 		);
 	}
 
-	public function forConstraint(Field $field, Field\ConstraintValidationResult $constraint): ?string
+	public function forViolation(Field $field, Field\Violation $violation): ?string
 	{
 		$kind = self::kindOf($field);
-		$part = $constraint->part === null ? null : (string) $constraint->part->value;
-		$name = $constraint->name;
+		$part = $violation->part === null ? null : (string) $violation->part->value;
+		$name = $violation->name;
 
 		$keys = $part === null
 			? ["{$kind}.{$name}", $name]
@@ -93,7 +93,7 @@ final class Mf2Translator implements Translator
 			'field' => (string) $field->name,
 			'kind' => $this->nameOfKind($kind),
 			'part' => $part === null ? '' : $this->nameOfPart($part),
-			'bound' => $this->boundAsText($constraint->bound),
+			'bound' => $this->boundAsText($violation->bound),
 		]);
 	}
 

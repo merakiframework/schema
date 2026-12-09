@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field\CreditCard;
 
 use Meraki\Schema\Comparison\Equality;
-use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Field\HasParts;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
@@ -13,11 +12,12 @@ use Brick\DateTime\LocalDate;
 use SensitiveParameter;
 
 /**
- * One payment card, held whole.
+ * One payment card, held whole: a number and an expiry always, a name and a security code when
+ * they were given.
  *
- * Every part is nullable, and that is not laxity: a card needs a number and an expiry, and often a
- * name, and reporting *which* of them is missing is more use than refusing to build the object at
- * all. The field says what is required; this says what arrived.
+ * A card without its number or expiry is not a card yet, and is never one of these: a submitted
+ * record is read by {@see Input}, which reports the missing parts and makes a value only once both
+ * are there. So nothing that is handed a card has to ask whether it has a number.
  *
  * ### Two things this deliberately does not do
  *
@@ -39,103 +39,57 @@ use SensitiveParameter;
 final readonly class Value implements ParsedValue, HasParts
 {
 	/**
-	 * The PAN with its grouping removed, or null when none was given.
+	 * The PAN with its grouping removed.
 	 *
 	 * No `#[SensitiveParameter]`: the attribute targets parameters, and PHP refuses it on a
 	 * property. The secrecy this type does carry is in what it withholds — there is no
 	 * `__toString()`, and no masking either, because a consumer may legitimately need the digits.
 	 */
-	public ?string $number;
+	public string $number;
 
-	/** The last day of the stated month, or null. */
-	public ?LocalDate $expiry;
+	/** The last day of the stated month. */
+	public LocalDate $expiry;
 
-	/** The cardholder's name as printed, or null. */
+	/** The cardholder's name as printed, or null when it was not given. */
 	public ?string $name;
 
-	/** The only part a card may legitimately be missing, since it is not always asked for. */
+	/** The security code, or null when it was not given — plenty of flows never ask for one. */
 	public ?string $securityCode;
 
 	/**
-	 * Takes the record a field takes, so there is one answer to "what is a card here".
+	 * The parts, already read. A submitted record is read by {@see Input::from()};
+	 * {@see self::of()} is the readable way to write one by hand.
 	 *
-	 * Total about the *parts*: an absent or non-string part becomes null, because a
-	 * half-filled card is still a card and the required-part constraints are what say which
-	 * halves are missing. It refuses only a card with nothing in it at all, which is not a
-	 * vague card — it is not a card.
+	 * The number's grouping is removed, because ISO/IEC 7812 says a PAN is digits and the spaces
+	 * people type it with are a display convention. Whether what is left is a card number is the
+	 * field's `numberFormat` to say.
 	 *
-	 * @param object{number?: string|null, expiry?: string|null, name?: string|null, security_code?: string|null} $card
-	 * @throws BrokenInputContract if it carries a key a card does not have
-	 * @throws MalformedValue if every part is absent
+	 * @throws MalformedValue if a part holds nothing
 	 */
-	public function __construct(#[SensitiveParameter] object $card)
-	{
-		$parts = get_object_vars($card);
-		$unknown = array_diff(array_keys($parts), Part::names());
-
-		// Raised, not reported. Only the key *names* reach the message — never a value, on a
-		// type where a value is a card number.
-		if ($unknown !== []) {
-			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), Part::names());
-		}
-
-		// Absent or not a string is null. A part that was *sent* and holds nothing is unreadable
-		// rather than absent — the rule every record-shaped value here follows — because `''` was
-		// a decision somebody made, and reading it as "no expiry" would satisfy `expiryRequired`.
-		// Nothing is trimmed beyond that; repairing input is the port's job.
-		$text = static function (string $key) use ($parts): ?string {
-			$value = $parts[$key] ?? null;
-
-			if (!is_string($value)) {
-				return null;
-			}
-
-			if (trim($value) === '') {
-				throw MalformedValue::of(self::class, "its {$key} was given but holds nothing");
-			}
-
-			return $value;
-		};
-
-		$number = $text('number');
-
-		// The one thing that *is* canonicalised: ISO/IEC 7812 says a PAN is digits, so the
-		// grouping people type it in is a display convention rather than part of the number.
-		$this->number = $number === null ? null : preg_replace('/\s+/', '', $number);
-		$expiry = $text('expiry');
-		$this->expiry = $expiry === null ? null : Expiry::tryFrom($expiry)?->date;
-
-		if ($expiry !== null && $this->expiry === null) {
-			throw MalformedValue::of(self::class, sprintf('"%s" is not an expiry date', $expiry));
-		}
-		$this->name = $text('name');
-		$this->securityCode = $text('security_code');
-
-		if ($this->number === null && $this->expiry === null && $this->name === null && $this->securityCode === null) {
-			throw MalformedValue::of(self::class, 'it has no number, expiry, name or security code');
-		}
+	public function __construct(
+		#[SensitiveParameter] string $number,
+		LocalDate $expiry,
+		?string $name = null,
+		#[SensitiveParameter] ?string $securityCode = null,
+	) {
+		$this->number = Input::numberIn($number);
+		$this->expiry = $expiry;
+		$this->name = $name === null ? null : Input::textIn('name', $name);
+		$this->securityCode = $securityCode === null ? null : Input::textIn('security_code', $securityCode);
 	}
 
 	/**
 	 * The readable way to write one by hand — a rule's bound, a test.
 	 *
-	 * A convenience over the constructor rather than a second way in: it builds the record a
-	 * form would submit and hands it over, so the invariant is enforced in one place.
-	 *
-	 * @throws MalformedValue if every part is absent
+	 * @throws MalformedValue if the expiry is not a month, or a part holds nothing
 	 */
 	public static function of(
-		#[SensitiveParameter] ?string $number = null,
-		?string $expiry = null,
+		#[SensitiveParameter] string $number,
+		string $expiry,
 		?string $name = null,
 		#[SensitiveParameter] ?string $securityCode = null,
 	): self {
-		return new self((object) [
-			'number' => $number,
-			'expiry' => $expiry,
-			'name' => $name,
-			'security_code' => $securityCode,
-		]);
+		return new self($number, Input::expiryIn($expiry), $name, $securityCode);
 	}
 
 	/**
@@ -154,11 +108,7 @@ final readonly class Value implements ParsedValue, HasParts
 		return $other instanceof self
 			&& $this->number === $other->number
 			&& $this->name === $other->name
-			&& (
-				$this->expiry === null
-					? $other->expiry === null
-					: $other->expiry !== null && $this->expiry->isEqualTo($other->expiry)
-			);
+			&& $this->expiry->isEqualTo($other->expiry);
 	}
 
 	/**
@@ -166,19 +116,20 @@ final readonly class Value implements ParsedValue, HasParts
 	 */
 	public function lastFourDigits(): ?string
 	{
-		return ($this->number === null || strlen($this->number) < 4) ? null : substr($this->number, -4);
+		return strlen($this->number) < 4 ? null : substr($this->number, -4);
 	}
 
 	/**
 	 * Whether this holds a number, an expiry and a name: everything printed on the front of a
-	 * card. The security code is left out because plenty of flows never ask for one.
+	 * card. The security code is left out because plenty of flows never ask for one, and a card
+	 * always has its number and expiry, so this is whether it has the name.
 	 *
 	 * A fact about this card, not about what a field asks for: whether a name is required is the
 	 * field's to say, and by default it is not.
 	 */
 	public function isComplete(): bool
 	{
-		return $this->number !== null && $this->expiry !== null && $this->name !== null;
+		return $this->name !== null;
 	}
 
 	/** @return class-string<Part> */
@@ -197,7 +148,7 @@ final readonly class Value implements ParsedValue, HasParts
 	{
 		return [
 			'number' => $this->number,
-			'expiry' => $this->expiry === null ? null : new Expiry($this->expiry),
+			'expiry' => new Expiry($this->expiry),
 			'name' => $this->name,
 			'security_code' => $this->securityCode,
 		];

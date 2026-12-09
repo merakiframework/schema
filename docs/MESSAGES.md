@@ -160,6 +160,10 @@ complete implementation.
 | --- | --- |
 | A shape failure | `EmailAddress.shape.unreadable` → `shape.unreadable` |
 | A constraint failure | `Address.postal_code.postalCodeFormat` → `Address.postalCodeFormat` → `postal_code.postalCodeFormat` → `postalCodeFormat` |
+| A part an incomplete value did not arrive with | `Money.amount.amountRequired` → `Money.amountRequired` → `amount.amountRequired` → `amountRequired` |
+
+An incomplete value has no `shape.incomplete` sentence. It is worded part by part, by each missing
+part's `*Required` check, so "Enter an amount." lands under the amount box, where a form marks it.
 
 So a pack writes one sentence for every `minLength` in the library and overrides it for `Password`,
 which is different advice even though it is the same constraint. A rung nobody fills in costs
@@ -276,9 +280,13 @@ interface Translator
 {
     public string $locale { get; }
     public function forShape(Field $field, Field\ShapeValidationResult $shape): ?string;
-    public function forConstraint(Field $field, Field\ConstraintValidationResult $constraint): ?string;
+    public function forViolation(Field $field, Field\Violation $violation): ?string;
 }
 ```
+
+A violation is one thing a form marks: a part an incomplete value did not arrive with, or a
+constraint that failed (`Field\Violation::from($verdict)`). Both are worded by their check, along
+the same ladder, so `amountRequired` reads the same whichever found it.
 
 A translator returns *strings*; the core does the grouping. That is deliberate — putting it the
 other way round would make every provider re-implement flat-versus-parted, and the first one to get

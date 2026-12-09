@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field\Address;
 
 use Meraki\Schema\Comparison\Equality;
-use Meraki\Schema\Exception\BrokenInputContract;
 use Meraki\Schema\Field\HasParts;
 use Meraki\Schema\Field\MalformedValue;
 use Meraki\Schema\Field\ParsedValue;
@@ -14,9 +13,9 @@ use CommerceGuys\Addressing\Country\CountryRepository;
 /**
  * One postal or street address, held whole.
  *
- * Six parts, and every one but the country is optional here: this object holds whatever was
- * submitted, including a half-filled form on its way to being reported as invalid. *How much*
- * of it is required is the field's business — see {@see Precision} — not this object's.
+ * Six parts, and every one but the country is optional here. An address without a country is not
+ * one of these: {@see Input} holds it, and the field reports it incomplete. *How much* of the rest
+ * is required is the field's business — see {@see Precision} — not this object's.
  *
  * The names come from three places, and each earns its keep:
  *
@@ -34,7 +33,7 @@ use CommerceGuys\Addressing\Country\CountryRepository;
  * a place rather than the place, and an address is the place.
  *
  * Properties are camelCase and array keys are snake_case, which is the convention a form sends
- * and a database column uses. The constructor and {@see self::toArray()} are the seam.
+ * and a database column uses. {@see Input::from()} and {@see self::toArray()} are the seam.
  *
  * Nothing is trimmed, collapsed or repaired. Unlike E.164 or the WHATWG email grammar there is
  * no standard normal form for an address line to normalise towards, so any rule would be a
@@ -89,158 +88,60 @@ final readonly class Value implements ParsedValue, HasParts
 
 	public ?string $postalCode;
 
-	/** The ISO 3166-1 alpha-2 code, whichever spelling was submitted. */
-	public ?string $countryCode;
+	/** The ISO 3166-1 alpha-2 code, whichever spelling was given. */
+	public string $countryCode;
 
 	/**
-	 * Takes the record a field takes, so there is one answer to "what is an address here".
+	 * The parts, already read. A submitted record is read by {@see Input::from()}, which makes one
+	 * of these only once there is a country; {@see self::of()} is the same thing with named
+	 * arguments.
 	 *
 	 * Three things it refuses, and all three are about whether this is an address at all rather
 	 * than whether it is an acceptable one. A constraint judges an address that could be read;
 	 * these are the cases where there is nothing left to judge.
 	 *
-	 * - **A part that was sent and holds nothing.** `''` and `'   '` are not "no locality" —
-	 *   they were provided, so the part is not missing; it simply cannot be read. Answering
-	 *   "absent" would let whitespace satisfy a requiredness check, and answering "present"
-	 *   would let it satisfy one too. A port with no value for a part omits it.
+	 * - **A part that holds nothing.** `''` and `'   '` are not "no locality" — they were
+	 *   provided, so the part is not missing; it simply cannot be read. Answering "absent" would
+	 *   let whitespace satisfy a requiredness check, and answering "present" would let it satisfy
+	 *   one too. A part with no value is left out.
 	 * - **A country that names no country.** A postcode means nothing without one — `4700` is
 	 *   Rockhampton in Australia and something else elsewhere — and the postcode pattern, the
-	 *   subdivision list and the required set are all selected *by* the country. Keeping an
-	 *   unrecognised one and letting every check skip is how an alpha-3 code used to pass
-	 *   entirely unvalidated.
-	 * - **A subdivision the country requires and does not have.** ISO 3166-2 is a closed list,
-	 *   so a value outside it is not a subdivision of that country. It is also the part the
-	 *   rest of the address leans on: 36 subdivisions across CN and CO carry their own
-	 *   postcode pattern, overriding the country's, and both countries require a
-	 *   subdivision. (Those patterns are not read yet — the postcode is still judged
-	 *   against the country's — so today this is the rule the data warrants rather than
-	 *   one the code has come to depend on.) Where a
-	 *   country uses a subdivision without requiring one, an unrecognised value is kept for
-	 *   `knownSubdivision` to report, because nothing downstream depends on it there.
+	 *   subdivision list and the required set are all selected *by* the country.
+	 * - **A street that is not a list of lines.**
 	 *
-	 * @param object{street?: list<string>, dependent_locality?: string, locality?: string, subdivision?: string, postal_code?: string, country?: string} $address
-	 * @throws BrokenInputContract if it carries a key an address does not have
-	 * @throws MalformedValue if a part was sent empty, if it names no usable country, or if a
-	 *         required subdivision cannot be resolved
-	 */
-	public function __construct(object $address)
-	{
-		$parts = get_object_vars($address);
-		$unknown = array_diff(array_keys($parts), array_keys(self::PARTS));
-
-		// Raised, not reported, because the parts were renamed: a port still sending `line1` or
-		// `administrative_area` is a port that needs changing, and being told "street is
-		// required" names the symptom while hiding the stale key that caused it. This used to
-		// be absorbed as a shape failure, which said the submitter had got something wrong.
-		if ($unknown !== []) {
-			throw BrokenInputContract::recordHasKeysItDoesNotAccept(self::class, array_values($unknown), array_keys(self::PARTS));
-		}
-
-		// Total about the *type* of the optional parts, as it always was: a non-string is read
-		// as absent rather than refused. `street` is the exception, because a list is the whole
-		// point of it — silently reading a delimited string as "no street" would lose an
-		// address the submitter did give.
-		$read = static function (string $key) use ($parts): ?string {
-			$value = $parts[$key] ?? null;
-
-			if (!is_string($value)) {
-				return null;
-			}
-
-			if (trim($value) === '') {
-				throw MalformedValue::of(self::class, "its {$key} was given but holds nothing");
-			}
-
-			return $value;
-		};
-
-		$street = self::readStreet($parts);
-		$dependentLocality = $read('dependent_locality');
-		$locality = $read('locality');
-		$postalCode = $read('postal_code');
-		$subdivision = $read('subdivision');
-		$country = $read('country');
-
-		if ($street === [] && $dependentLocality === null && $locality === null
-			&& $postalCode === null && $subdivision === null && $country === null) {
-			throw MalformedValue::of(self::class, 'it has no parts at all');
-		}
-
-		// Absent is kept as null rather than refused, so `countryRequired` can name the box.
-		// This used to raise, on the reasoning that a country gives the rest of an address its
-		// meaning — which is true, and is equally true of the currency on `Money`, which
-		// reports `currencyRequired` and skips what it cannot judge. Refusing told somebody who
-		// had not reached the country dropdown yet that their address was not an address.
-		//
-		// A country that was *given* and is not one stays unreadable: "Zorbia" is not a box
-		// left empty, it is an answer nothing can use.
-		$countryCode = null;
-
-		if ($country !== null) {
-			$countryCode = self::codeFor($country);
-
-			if ($countryCode === null) {
-				throw MalformedValue::of(self::class, sprintf('"%s" is not a country ISO 3166-1 knows', $country));
-			}
-		}
-
-		$this->street = $street;
-		$this->dependentLocality = $dependentLocality;
-		$this->locality = $locality;
-		$this->postalCode = $postalCode;
-		$this->countryCode = $countryCode;
-		$this->subdivision = self::resolveSubdivision($countryCode, $subdivision);
-	}
-
-	/**
-	 * The street lines, or `[]` when the part was not submitted.
+	 * A subdivision the country does not have is kept as written, for `knownSubdivision` to
+	 * report.
 	 *
-	 * @param array<string, mixed> $parts
-	 * @return list<string>
-	 * @throws MalformedValue if it is not a list of lines, or holds a line with nothing in it
+	 * @param string $country a code or a name, in any spelling ISO 3166-1 records
+	 * @param list<string> $street empty when there is none
+	 * @throws MalformedValue on any of the three refusals above
 	 */
-	private static function readStreet(array $parts): array
-	{
-		$street = $parts['street'] ?? null;
+	public function __construct(
+		string $country,
+		array $street = [],
+		?string $locality = null,
+		?string $subdivision = null,
+		?string $postalCode = null,
+		?string $dependentLocality = null,
+	) {
+		$code = self::codeFor($country)
+			?? throw MalformedValue::of(self::class, sprintf('"%s" is not a country ISO 3166-1 knows', $country));
 
-		if ($street === null) {
-			return [];
-		}
-
-		if (!is_array($street) || !array_is_list($street)) {
-			throw MalformedValue::of(self::class, 'its street is not a list of lines');
-		}
-
-		if ($street === []) {
-			throw MalformedValue::of(self::class, 'its street was given as an empty list; leave the part out instead');
-		}
-
-		foreach ($street as $line) {
-			if (!is_string($line)) {
-				throw MalformedValue::of(self::class, 'its street holds a line that is not text');
-			}
-
-			if (trim($line) === '') {
-				throw MalformedValue::of(self::class, 'its street holds a line with nothing in it');
-			}
-		}
-
-		return $street;
+		$this->countryCode = $code;
+		$this->street = Input::linesIn($street);
+		$this->locality = $locality === null ? null : Input::textIn('locality', $locality);
+		$this->postalCode = $postalCode === null ? null : Input::textIn('postal_code', $postalCode);
+		$this->dependentLocality = $dependentLocality === null ? null : Input::textIn('dependent_locality', $dependentLocality);
+		$this->subdivision = $subdivision === null
+			? null
+			: self::resolveSubdivision($code, Input::textIn('subdivision', $subdivision));
 	}
 
 	/**
 	 * The subdivision as ISO 3166-2 writes it, or the value verbatim where it cannot be checked.
-	 *
-	 * @throws MalformedValue if the country requires a subdivision and this is not one of its
 	 */
-	private static function resolveSubdivision(?string $countryCode, ?string $subdivision): ?string
+	private static function resolveSubdivision(string $countryCode, string $subdivision): string
 	{
-		// Nothing to resolve against until a country is known, and `countryRequired` is already
-		// reporting that. Kept as submitted so the form can show back what somebody typed.
-		if ($subdivision === null || $countryCode === null) {
-			return $subdivision;
-		}
-
 		// A country with none on file constrains nothing, whatever its format says it uses.
 		// Eight countries are in that position, and guessing at them would be worse.
 		if (Requirements::subdivisionsIn($countryCode) === []) {
@@ -249,46 +150,27 @@ final readonly class Value implements ParsedValue, HasParts
 
 		// One resolver, shared with Requirements: two answers to "which subdivision is this"
 		// would eventually disagree, and the port reads its options from the same place.
-		$code = Requirements::subdivisionCodeIn($countryCode, $subdivision);
-
-		// Unresolvable is kept, whether or not the country requires one, and
-		// `knownSubdivision` reports it. This used to raise for a country that requires a
-		// subdivision, which made one part behave three different ways depending on the
-		// country: `subdivisionRequired` when absent, `knownSubdivision` when the country
-		// merely *uses* one, and the whole address unreadable when the country requires one.
-		// A bad state is a bad state.
-		return $code ?? $subdivision;
+		//
+		// Unresolvable is kept, whether or not the country requires one, and `knownSubdivision`
+		// reports it. A bad state is a bad state, whichever country it is in.
+		return Requirements::subdivisionCodeIn($countryCode, $subdivision) ?? $subdivision;
 	}
 
 	/**
-	 * The readable way to write one by hand — a rule's bound, a test.
-	 *
-	 * A convenience over the constructor rather than a second way in: it builds the record a
-	 * form would submit and hands it over, so the invariant is enforced in one place. A null
-	 * part is left out rather than sent as null, which is the same thing the ports are asked to
-	 * do.
+	 * The readable way to write one by hand — a rule's bound, a test — with the parts named.
 	 *
 	 * @param list<string>|null $street
 	 * @throws MalformedValue on the same three refusals the constructor makes
 	 */
 	public static function of(
+		string $country,
 		?array $street = null,
 		?string $locality = null,
 		?string $subdivision = null,
 		?string $postalCode = null,
-		?string $country = null,
 		?string $dependentLocality = null,
 	): self {
-		$parts = [
-			'street' => $street,
-			'dependent_locality' => $dependentLocality,
-			'locality' => $locality,
-			'subdivision' => $subdivision,
-			'postal_code' => $postalCode,
-			'country' => $country,
-		];
-
-		return new self((object) array_filter($parts, static fn(mixed $part): bool => $part !== null));
+		return new self($country, $street ?? [], $locality, $subdivision, $postalCode, $dependentLocality);
 	}
 
 	/**
@@ -373,9 +255,9 @@ final readonly class Value implements ParsedValue, HasParts
 	 * The snake_cased form, every part present even when absent, so a consumer can rely on the
 	 * shape rather than testing for keys.
 	 *
-	 * An absent street is `null` here rather than `[]`, so that what this emits is something
-	 * the constructor accepts: a *submitted* empty list is refused, and a value that could not
-	 * be read back from its own serialisation would break every persist-and-reload path.
+	 * An absent street is `null` here rather than `[]`, so that what this emits is a record
+	 * {@see Input::from()} accepts: a *submitted* empty list is refused, and a value that could
+	 * not be read back from its own serialisation would break every persist-and-reload path.
 	 * {@see self::parts()} keeps the raw list, because a scope asking whether a street is empty
 	 * wants the property, not its wire form.
 	 *
@@ -458,12 +340,7 @@ final readonly class Value implements ParsedValue, HasParts
 
 		return match ($part) {
 			Part::Country => self::codeFor($expected) ?? $expected,
-			// A subdivision only resolves against a country, and a form may be submitted before
-			// one is chosen. The stored side is kept as submitted in that case — see
-			// resolveSubdivision() — so the expectation is too, and both are compared as written.
-			Part::Subdivision => $this->countryCode === null
-				? $expected
-				: (Requirements::subdivisionCodeIn($this->countryCode, $expected) ?? $expected),
+			Part::Subdivision => Requirements::subdivisionCodeIn($this->countryCode, $expected) ?? $expected,
 			default => $expected,
 		};
 	}

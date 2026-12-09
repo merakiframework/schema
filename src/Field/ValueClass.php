@@ -6,6 +6,7 @@ namespace Meraki\Schema\Field;
 use Meraki\Schema\Field;
 use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionProperty;
 
 /**
  * What a field parses to, read off its own `parse()` signature.
@@ -27,11 +28,40 @@ final class ValueClass
 	private static array $cache = [];
 
 	/**
-	 * The class a field's `parse()` returns, or `null` when it does not name one.
+	 * The class of a field's value, or `null` when it does not name one.
+	 *
+	 * What `parse()` returns — or, when that is an {@see Input}, what the input's `$value` is
+	 * declared as: a money field reads a `Money\Input` and holds a `Money\Value`, and the value is
+	 * what a rule compares and orders.
 	 *
 	 * @return class-string|null
 	 */
 	public static function of(Field $field): ?string
+	{
+		$read = self::readOf($field);
+
+		return ($read !== null && is_a($read, Input::class, true)) ? self::valueOfInput($read) : $read;
+	}
+
+	/**
+	 * The class of the input a field reads its parts into, or `null` for a field whose value is
+	 * one thing.
+	 *
+	 * @return class-string<Input>|null
+	 */
+	public static function inputOf(Field $field): ?string
+	{
+		$read = self::readOf($field);
+
+		return ($read !== null && is_a($read, Input::class, true)) ? $read : null;
+	}
+
+	/**
+	 * What a field's `parse()` is declared to return.
+	 *
+	 * @return class-string|null
+	 */
+	private static function readOf(Field $field): ?string
 	{
 		$key = $field::class;
 
@@ -48,19 +78,19 @@ final class ValueClass
 	 */
 	public static function hasParts(Field $field): bool
 	{
-		$class = self::of($field);
-
-		return $class !== null && is_a($class, HasParts::class, true);
+		return self::partTypeOf($field) !== null;
 	}
 
 	/**
 	 * The enum naming the field's value's parts, or null when its value is one thing.
 	 *
+	 * Read off the input where there is one, which has every part a value has.
+	 *
 	 * @return class-string<Part>|null
 	 */
 	public static function partTypeOf(Field $field): ?string
 	{
-		$class = self::of($field);
+		$class = self::readOf($field);
 
 		return ($class !== null && is_a($class, HasParts::class, true)) ? $class::partType() : null;
 	}
@@ -103,6 +133,20 @@ final class ValueClass
 		$type = self::partTypeOf($field);
 
 		return $type === null ? null : $type::tryFrom($name);
+	}
+
+	/**
+	 * What an input's `$value` is declared as: the value class it narrows the interface's
+	 * `?ParsedValue` to.
+	 *
+	 * @param class-string<Input> $input
+	 * @return class-string|null
+	 */
+	private static function valueOfInput(string $input): ?string
+	{
+		$declared = (new ReflectionProperty($input, 'value'))->getType();
+
+		return ($declared instanceof ReflectionNamedType && !$declared->isBuiltin()) ? $declared->getName() : null;
 	}
 
 	/** @return class-string|null */

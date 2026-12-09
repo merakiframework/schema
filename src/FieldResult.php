@@ -57,6 +57,18 @@ interface FieldResult extends ValidationResult, \JsonSerializable
 	public function getFailedConstraints(): Field\ConstraintResults;
 
 	/**
+	 * Everything a form marks, in reading order: the parts a value made of parts arrived without,
+	 * then each constraint that failed.
+	 *
+	 * One list whichever found the problem, so a box is marked the same way either way. A value
+	 * missing or unreadable as a whole is not here — that is one problem with the whole value, and
+	 * {@see self::$shape} says it.
+	 *
+	 * @var list<Field\Violation>
+	 */
+	public array $violations { get; }
+
+	/**
 	 * What to tell somebody about this field, in the language the request asked for.
 	 *
 	 * The whole of the messaging surface. Everything a language pack produces arrives here and

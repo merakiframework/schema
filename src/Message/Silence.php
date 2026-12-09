@@ -48,7 +48,7 @@ final readonly class Silence implements Translator
 		return null;
 	}
 
-	public function forConstraint(Field $field, Field\ConstraintValidationResult $constraint): ?string
+	public function forViolation(Field $field, Field\Violation $violation): ?string
 	{
 		return null;
 	}

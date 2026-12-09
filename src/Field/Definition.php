@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Field;
 
 use Meraki\Schema\AtomicField;
+use Meraki\Schema\Exception\InconsistentInput;
 use Meraki\Schema\Exception\InvalidDefault;
 use Meraki\Schema\Field;
 use Meraki\Schema\ValueSource;
@@ -48,8 +49,9 @@ trait Definition
 	 *   lifecycle, below.
 	 * - **What it returns is what the constraints see.** So a constraint is typed `Number\Value`
 	 *   and has that be true by construction.
-	 * - **It always returns a value object this library defines.** Never a bare scalar, and never a
-	 *   third party's class — see below.
+	 * - **It always returns a value object this library defines** — or, for a value made of parts
+	 *   a person fills in one at a time, the {@see Input} those parts were read into. Never a bare
+	 *   scalar, and never a third party's class — see below.
 	 *
 	 * ### Raising, and who absorbs it
 	 *
@@ -115,10 +117,18 @@ trait Definition
 	 *
 	 * So the return type is the whole contract: a value object, or nothing.
 	 *
+	 * ### Or the input a value is made from
+	 *
+	 * Money, a card, a phone number and an address are filled in one box at a time, and half of
+	 * one is not a value — so for those this returns an {@see Input}: each part as read, and the
+	 * value when every part it cannot be without is there. The lifecycle reports an input that
+	 * makes no value as an *incomplete* shape and hands the constraints the value, never the
+	 * input, so a constraint is still typed `Money\Value` and still has that be true.
+	 *
 	 * @see ParsedValue  what every returned value implements
 	 * @see Comparable for the ordered ones, which the comparison matchers build on
 	 */
-	abstract protected function parse(mixed $value): ParsedValue;
+	abstract protected function parse(mixed $value): ParsedValue|Input;
 
 	/**
 	 * The instant this field's time-relative constraints were judged against, or `null` when it
@@ -283,12 +293,62 @@ trait Definition
 	 * The authored default goes through `parse()` too, so `defaultsTo('2026-01-01')` on a date
 	 * yields the same `LocalDate` that submitting that string would. It cannot fail here — a
 	 * default is checked against the field's own shape where it is declared.
+	 *
+	 * A value made of parts is whole or nothing: half of one is `null` here, and its parts are
+	 * {@see self::resolvedInputFor()}'s to give.
 	 */
 	final public function resolvedValueFor(mixed $given): ?ParsedValue
+	{
+		return self::valueFrom($this->reading($given));
+	}
+
+	/**
+	 * What a value made of parts read each part as, whether or not they make a value.
+	 *
+	 * `null` when there was nothing to read, when it could not be read at all, and for a field
+	 * whose value is one thing, which has no parts to read separately.
+	 *
+	 * This is what a rule about one part reads. "When the billing country is AU" has an answer
+	 * while the street is still empty, and {@see self::resolvedValueFor()} has none to give until
+	 * every part the value cannot be without is there. What was *sent* is still the thing to echo
+	 * into a form being redrawn.
+	 */
+	final public function resolvedInputFor(mixed $given): ?Input
+	{
+		$read = $this->reading($given);
+
+		return $read instanceof Input ? $read : null;
+	}
+
+	/**
+	 * What there was to read, read once: a value, the input a value is made from, or `null` when
+	 * there was nothing to read or it could not be read.
+	 */
+	private function reading(mixed $given): ParsedValue|Input|null
 	{
 		$raw = $this->rawFor($given);
 
 		return $raw === null ? null : self::readable($this->parse(...), $raw);
+	}
+
+	/**
+	 * The value in what was read: the value itself, the value an input made, or `null` for an
+	 * input that is missing a part.
+	 *
+	 * @throws InconsistentInput if an input misses no part and still makes no value — a bug in the
+	 *         field, never something a submission can cause
+	 */
+	final protected static function valueFrom(ParsedValue|Input|null $read): ?ParsedValue
+	{
+		if (!$read instanceof Input) {
+			return $read;
+		}
+
+		if ($read->missingParts !== []) {
+			return null;
+		}
+
+		return $read->value ?? throw InconsistentInput::madeNoValueAndMissedNothing($read::class);
 	}
 
 	/**
@@ -423,9 +483,9 @@ trait Definition
 	 *
 	 * {@see Unreceived} is nothing to read, so no `parse()` is ever handed one.
 	 *
-	 * @param callable(mixed): ParsedValue $parse
+	 * @param callable(mixed): (ParsedValue|Input) $parse
 	 */
-	final protected static function readable(callable $parse, mixed $raw): ?ParsedValue
+	final protected static function readable(callable $parse, mixed $raw): ParsedValue|Input|null
 	{
 		if ($raw instanceof Unreceived) {
 			return null;
@@ -511,10 +571,18 @@ trait Definition
 		// unreadable, and this used to be the one message that could not say — while the
 		// constraint branch below it named the constraint that failed.
 		try {
-			$parsed = $this->parse($this->defaultValue);
+			$read = $this->parse($this->defaultValue);
 		} catch (MalformedValue $malformed) {
 			throw InvalidDefault::isNotAValueTheFieldCanHold((string) $this->name, $malformed);
 		}
+
+		// Half a value would stand in for nothing submitted and fail every request that left the
+		// field alone, so it is refused here, naming the parts the author has to add.
+		if ($read instanceof Input && $read->missingParts !== []) {
+			throw InvalidDefault::isNotAWholeValue((string) $this->name, $read->missingParts);
+		}
+
+		$parsed = self::valueFrom($read);
 
 		foreach ($this->constraints as $constraint) {
 			// A question about the calendar cannot be settled at definition time: the answer

@@ -128,8 +128,10 @@ dispatch is exactly the trade this rejects, and is enforced by *not* enabling
 - **`@` suppression.** Three sites, all justified: `@preg_match($regex, '')` is the only way to
   ask whether a user-supplied pattern is valid, and each converts the suppressed warning straight
   into an exception. A fourth needs an argument.
-- **`isset()` versus `array_key_exists()`** — documented at both sites where it matters. A key
-  present with a `null` value is a half-filled form, and saying so beats reporting it absent.
+- **`isset()` versus `array_key_exists()`** — documented at each site where it matters. A key
+  present with a `null` value can say something an absent one does not: in an upload's metadata
+  it is a malformed upload, and saying so beats reporting it absent. In a submitted record it says
+  the same as leaving the key out, and the part is missing.
 - **Short `?:`** — fine for an `array|false` return such as `glob(...) ?: []`, not as a stand-in
   for `??`.
 - Bit-twiddling in place of arithmetic, `&$x` as an output channel, `extract()`/`compact()`,

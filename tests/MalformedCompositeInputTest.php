@@ -166,14 +166,17 @@ final class MalformedCompositeInputTest extends TestCase
 	/**
 	 * Every record-shaped field answers the same three questions the same way.
 	 *
-	 * The invariant: a **required** part that is absent, or present and `null`, fails that
-	 * part's `*Required` constraint and names the part, so a form can mark the box. A part that
-	 * was *sent* and holds nothing is `unreadable` instead — `''` was a decision somebody made,
-	 * and reading it as absence would let whitespace satisfy a requiredness check.
+	 * The invariant: a part the value **cannot be without** that is absent, or present and
+	 * `null`, makes the shape `incomplete` and names the part, so a form can mark the box —
+	 * half an amount is not an amount, and no constraint is asked of one. A part the author
+	 * **made required** names itself the same way through that part's `*Required` constraint,
+	 * because the value is whole without it. A part that was *sent* and holds nothing is
+	 * `unreadable` either way — `''` was a decision somebody made, and reading it as absence
+	 * would let whitespace satisfy a requiredness check.
 	 *
-	 * Only `Address` honoured this. `Money`, `CreditCard` and `PhoneNumber` collapsed all three
-	 * cases into `unreadable`, so "you left the amount out" and "the amount is gibberish" were
-	 * one verdict with no part on it — which is why `schema-html` ended up collapsing blank
+	 * Only `Address` once honoured this. `Money`, `CreditCard` and `PhoneNumber` collapsed all
+	 * three cases into `unreadable`, so "you left the amount out" and "the amount is gibberish"
+	 * were one verdict with no part on it — which is why `schema-html` ended up collapsing blank
 	 * records to null before handing them over.
 	 *
 	 * One provider across all four, because the point is that they agree: a fifth record field
@@ -187,7 +190,8 @@ final class MalformedCompositeInputTest extends TestCase
 		callable $make,
 		array $complete,
 		string $part,
-		string $constraint,
+		string $check,
+		bool $essential,
 	): void {
 		$schema = new Definition('UTC', 's');
 		$schema->add($make($schema));
@@ -197,20 +201,28 @@ final class MalformedCompositeInputTest extends TestCase
 
 		foreach (['absent' => $without, 'null' => [$part => null] + $complete] as $how => $given) {
 			$result = $schema->validate((object) ['f' => (object) $given])->forField('f');
-			$failed = $result->forConstraint($constraint);
 
-			$this->assertTrue($result->shape->passed(), "{$constraint}: {$how} should still be readable");
-			$this->assertTrue($failed->failed(), "{$constraint}: {$how} should fail");
-			$this->assertSame($part, $failed->part?->value, "{$constraint}: {$how} should name the part");
+			if ($essential) {
+				$this->assertTrue($result->shape->wasIncomplete(), "{$check}: {$how} should be incomplete");
+				$this->assertSame([$part], array_map(static fn(Field\Part $p): string => (string) $p->value, $result->shape->missingParts));
+				$this->assertNull($result->forConstraint($check), "{$check}: {$how} is the shape's to report");
+			} else {
+				$this->assertTrue($result->shape->passed(), "{$check}: {$how} should still be readable");
+				$this->assertTrue($result->forConstraint($check)->failed(), "{$check}: {$how} should fail");
+			}
+
+			// Either way, the verdict names the part and the check, in one list a form reads.
+			$this->assertSame([$check], array_map(static fn(Field\Violation $v): string => $v->name, $result->violations));
+			$this->assertSame($part, $result->violations[0]->part?->value, "{$check}: {$how} should name the part");
 		}
 
 		// Sent and holding nothing is the other case, and it is a shape failure.
 		$blank = $schema->validate((object) ['f' => (object) ([$part => ''] + $complete)])->forField('f');
 
-		$this->assertTrue($blank->wasUnreadable(), "{$constraint}: blank should be unreadable");
+		$this->assertTrue($blank->wasUnreadable(), "{$check}: blank should be unreadable");
 	}
 
-	/** @return iterable<string, array{callable, array<string, mixed>, string, string}> */
+	/** @return iterable<string, array{callable, array<string, mixed>, string, string, bool}> */
 	public static function recordFields(): iterable
 	{
 		yield 'Money' => [
@@ -218,6 +230,7 @@ final class MalformedCompositeInputTest extends TestCase
 			['currency' => 'AUD', 'amount' => '10.00'],
 			'amount',
 			'amountRequired',
+			true,
 		];
 
 		yield 'Address' => [
@@ -225,6 +238,15 @@ final class MalformedCompositeInputTest extends TestCase
 			['street' => ['1 Main St'], 'locality' => 'Bne', 'subdivision' => 'QLD', 'postal_code' => '4000', 'country' => 'AU'],
 			'locality',
 			'localityRequired',
+			false,
+		];
+
+		yield 'Address without a country' => [
+			static fn(Definition $s): Field => $s->createAddressField('f', ['AU']),
+			['street' => ['1 Main St'], 'locality' => 'Bne', 'subdivision' => 'QLD', 'postal_code' => '4000', 'country' => 'AU'],
+			'country',
+			'countryRequired',
+			true,
 		];
 
 		yield 'CreditCard' => [
@@ -232,6 +254,7 @@ final class MalformedCompositeInputTest extends TestCase
 			['number' => '4111111111111111', 'expiry' => '2030-01', 'name' => 'A B'],
 			'expiry',
 			'expiryRequired',
+			true,
 		];
 
 		yield 'PhoneNumber' => [
@@ -239,6 +262,7 @@ final class MalformedCompositeInputTest extends TestCase
 			['number' => '0411222333', 'country' => 'AU'],
 			'number',
 			'numberRequired',
+			true,
 		];
 	}
 

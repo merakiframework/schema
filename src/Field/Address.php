@@ -5,6 +5,7 @@ namespace Meraki\Schema\Field;
 
 use Meraki\Schema\AtomicField;
 use Meraki\Schema\Exception\InvalidConfiguration;
+use Meraki\Schema\Field\Address\Input;
 use Meraki\Schema\Field\Address\Precision;
 use Meraki\Schema\Field\Address\Requirements;
 use Meraki\Schema\Field\Address\Value;
@@ -207,7 +208,9 @@ final readonly class Address extends AtomicField implements HasPartPresence
 	 * Which country is the question. Pass a submitted address and it is that address's own; pass
 	 * a country in any spelling this field accepts and it is that one; pass nothing and it is the
 	 * one this field allows, when it allows exactly one. Null when it depends on a country nobody
-	 * has given: a submitted address with none, or with one this field does not accept.
+	 * has settled: nothing passed while this field allows several, or a submitted address whose
+	 * country this field does not accept. An address with no country is not one to ask about —
+	 * it is half an address, and {@see Address\Input} holds it.
 	 *
 	 * ```php
 	 * $address->presenceOf(Address\Part::PostalCode, 'AU');       // Presence::Required
@@ -308,30 +311,30 @@ final readonly class Address extends AtomicField implements HasPartPresence
 	}
 
 	/**
-	 * Turns what was submitted into a {@see Value}, without the parts that are ignored.
+	 * Reads what was submitted into an {@see Input}, without the parts that are ignored.
 	 *
-	 * Emptiness, the country pairing, the code-or-name canonicalising and the subdivision are all
-	 * the value's. Each is a fact about an address rather than about this field: no configuration
-	 * makes an address with no country describe a place.
+	 * Emptiness, the code-or-name canonicalising and the subdivision are all the input's and the
+	 * value's. Each is a fact about an address rather than about this field: no configuration makes
+	 * an address with no country describe a place, which is why one without is incomplete.
 	 *
-	 * An ignored part is taken out of the record before the value reads it, so a part nobody
-	 * wanted cannot make an address unreadable. Which parts are ignored can depend on the
-	 * country, so that is read first; a country that cannot be read settles nothing, and the
-	 * value says why it cannot.
+	 * An ignored part is taken out of the record before it is read, so a part nobody wanted
+	 * cannot make an address unreadable. Which parts are ignored can depend on the country, so
+	 * that is read first; a country that cannot be read settles nothing, and the value says why
+	 * it cannot.
 	 *
-	 * @param array<string, mixed>|Value $value
+	 * @param object|Value $value
 	 */
-	protected function parse(mixed $value): Value
+	protected function parse(mixed $value): Input
 	{
 		if ($value instanceof Value) {
 			$ignored = $this->ignoredIn($value->countryCode);
 			$parts = $value->toArray();
 
 			if (array_filter(array_intersect_key($parts, $ignored), static fn(mixed $part): bool => $part !== null) === []) {
-				return $value;
+				return Input::of($value);
 			}
 
-			return new Value((object) array_filter(
+			return Input::from((object) array_filter(
 				array_diff_key($parts, $ignored),
 				static fn(mixed $part): bool => $part !== null,
 			));
@@ -346,7 +349,7 @@ final readonly class Address extends AtomicField implements HasPartPresence
 		$record = get_object_vars($value);
 		$country = $record['country'] ?? null;
 
-		return new Value((object) array_diff_key(
+		return Input::from((object) array_diff_key(
 			$record,
 			$this->ignoredIn(is_string($country) ? Value::codeFor($country) : null),
 		));
@@ -369,9 +372,9 @@ final readonly class Address extends AtomicField implements HasPartPresence
 		$declared = $this->declaredRequirements();
 
 		return new Constraint\Set(
-			// First, because everything below it is read from the country's own published
-			// format: without one, each of them skips rather than guessing.
-			new Constraint(Address\Check::CountryRequired, $this->namesACountry(...), true),
+			// First, because everything below it is read from the country's own published format.
+			// An address without a country is incomplete — the shape's to report — so every one
+			// of these has one to read.
 			new Constraint(Address\Check::AllowedCountries, $this->isAnAllowedCountry(...), $this->allowedCountries),
 
 			$this->requirement(Address\Check::StreetRequired),
@@ -530,17 +533,12 @@ final readonly class Address extends AtomicField implements HasPartPresence
 	 * Null rather than an answer, because `allowedCountries` already reports it and deriving a
 	 * second failure from the same mistake turns one error into several.
 	 *
-	 * A country that was given is always one ISO 3166-1 knows, because the value refuses
-	 * anything else. One that was *not* given is null, and answers null here — so every check
-	 * read from a country's format skips, and `countryRequired` is the single thing reported.
+	 * The country is always one ISO 3166-1 knows: the value refuses anything else, and an
+	 * address without one is incomplete and never asked.
 	 */
 	private function rulesFor(Value $address): ?Requirements
 	{
 		$country = $address->countryCode;
-
-		if ($country === null) {
-			return null;
-		}
 
 		if ($this->allowedCountries !== [] && !in_array($country, $this->allowedCountries, true)) {
 			return null;
@@ -559,16 +557,10 @@ final readonly class Address extends AtomicField implements HasPartPresence
 
 	// ── the checks ─────────────────────────────────────────────────────────────────────────
 
-	/** Whether a country was given at all. Everything else about an address depends on it. */
-	private function namesACountry(Value $address): bool
-	{
-		return $address->countryCode !== null;
-	}
-
 	private function isAnAllowedCountry(Value $address): ?bool
 	{
-		// Nothing was asked, or there is nothing to ask it of — `countryRequired` has that.
-		if ($this->allowedCountries === [] || $address->countryCode === null) {
+		// Nothing was asked.
+		if ($this->allowedCountries === []) {
 			return null;
 		}
 

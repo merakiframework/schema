@@ -140,10 +140,11 @@ final class PresenceTest extends TestCase
 	#[Test]
 	public function a_submitted_address_with_no_usable_country_settles_nothing_the_country_decides(): void
 	{
-		// `countryRequired` and `allowedCountries` report these. Every part the country would
-		// have decided waits for one rather than borrowing the field's.
-		$this->assertNull(self::field('AU')->presenceOf(Part::PostalCode, Value::of(locality: 'Rockhampton')));
-		$this->assertNull(self::field('AU')->presenceOf(Part::PostalCode, Value::of(locality: 'Auckland', country: 'NZ')));
+		// `allowedCountries` reports this one. Every part the country would have decided waits
+		// for one this field takes rather than borrowing the field's. An address with no country
+		// at all is not one of these: it is half an address, and there is no value to ask about.
+		$this->assertNull(self::field('AU')->presenceOf(Part::PostalCode, Value::of('NZ', locality: 'Auckland')));
+		$this->assertNull(self::field('AU', 'NZ')->presenceOf(Part::PostalCode));
 	}
 
 	#[Test]
@@ -261,12 +262,16 @@ final class PresenceTest extends TestCase
 	#[Test]
 	public function a_part_is_discarded_only_once_the_country_says_so(): void
 	{
-		// Nothing is thrown away on a guess. With no country, the parts wait for one and
-		// `countryRequired` says what is missing.
-		$result = self::field()->validate((object) ['locality' => 'Cardiff', 'dependent_locality' => 'Newcastle']);
+		// Nothing is thrown away on a guess. With no country, the parts wait for one, kept as
+		// they were submitted, and the shape says what is missing.
+		$field = self::field();
+		$given = (object) ['locality' => 'Cardiff', 'dependent_locality' => 'Newcastle'];
+		$result = $field->validate($given);
 
-		$this->assertSame('Newcastle', $result->value->dependentLocality);
-		$this->assertTrue($result->forConstraint('countryRequired')->failed());
+		$this->assertTrue($result->shape->wasIncomplete());
+		$this->assertSame([Part::Country], $result->shape->missingParts);
+		$this->assertNull($result->value);
+		$this->assertSame('Newcastle', $field->resolvedInputFor($given)?->dependentLocality);
 	}
 
 	/** @return array<string, array{string}> */

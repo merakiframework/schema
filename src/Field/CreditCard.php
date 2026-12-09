@@ -6,6 +6,7 @@ namespace Meraki\Schema\Field;
 use Meraki\Schema\AtomicField;
 use Meraki\Schema\Exception\InvalidConfiguration;
 use Meraki\Schema\Field\CreditCard\Expiry;
+use Meraki\Schema\Field\CreditCard\Input;
 use Meraki\Schema\Field\CreditCard\Value;
 use Meraki\Schema\Field\Part as FieldPart;
 use Meraki\Schema\FieldName;
@@ -235,10 +236,10 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 	/**
 	 * @param object|Value $value a record of the card's parts, or a {@see Value} already built
 	 */
-	protected function parse(#[SensitiveParameter] mixed $value): Value
+	protected function parse(#[SensitiveParameter] mixed $value): Input
 	{
 		if ($value instanceof Value) {
-			return $this->withoutIgnoredParts($value);
+			return Input::of($this->withoutIgnoredParts($value));
 		}
 
 		// An object is a record; an array is a list. A card has named parts, so it arrives as
@@ -247,9 +248,8 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 			throw MalformedValue::of(Value::class, 'a card is submitted as a record with a number, an expiry, a name and a security code');
 		}
 
-		// Whether a card with nothing in it is a card is the value's question now, and it
-		// answers no. A *partly* filled one still is, so it gets past and the required-part
-		// constraints say which halves are missing.
+		// The input reads each part and says which of the number and expiry did not arrive; the
+		// lifecycle reports that as an incomplete card.
 		//
 		// An ignored part is taken out first, so a part nobody wanted cannot make the card
 		// unreadable.
@@ -261,7 +261,7 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 			}
 		}
 
-		return new Value((object) array_diff_key(get_object_vars($value), $ignored));
+		return Input::from((object) array_diff_key(get_object_vars($value), $ignored));
 	}
 
 
@@ -275,11 +275,9 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 	protected function defineConstraints(): Constraint\Set
 	{
 		return new Constraint\Set(
-			// A part that was not sent is named, so a form marks the box. A part that was sent
-			// and cannot be read is a shape failure instead, as a bad amount is on Money — the
-			// value refuses it, and there is no half-readable card to report against.
-			$this->requirement(CreditCard\Check::NumberRequired),
-			$this->requirement(CreditCard\Check::ExpiryRequired),
+			// A card without its number or expiry is incomplete, which is the shape's to report, so
+			// only the parts whose presence the author decides are required here. A part that was
+			// sent and cannot be read is a shape failure instead, as a bad amount is on Money.
 			$this->requirement(CreditCard\Check::NameRequired),
 			new Constraint(CreditCard\Check::NumberFormat, $this->hasAWellFormedNumber(...), null),
 			new Constraint(CreditCard\Check::NumberChecksum, $this->passesLuhn(...), null),
@@ -322,9 +320,7 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 
 	private function hasAWellFormedNumber(Value $card): ?bool
 	{
-		// Skipped rather than failed when there is none: `numberRequired` reports that, and
-		// saying "this is not a card number" about a box nobody filled in is the wrong sentence.
-		return $card->number === null ? null : preg_match(self::NUMBER_PATTERN, $card->number) === 1;
+		return preg_match(self::NUMBER_PATTERN, $card->number) === 1;
 	}
 
 	/**
@@ -342,7 +338,7 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 
 		// Right to left: double every second digit, and cast a resulting 10-18 back down by
 		// subtracting nine, which is the same as summing its two digits.
-		for ($i = strlen((string) $card->number) - 1; $i >= 0; $i--) {
+		for ($i = strlen($card->number) - 1; $i >= 0; $i--) {
 			$digit = (int) $card->number[$i];
 
 			if ($double) {
@@ -402,26 +398,24 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 			return $card;
 		}
 
-		$parts = $card->parts();
+		// The number and expiry are essential, so never ignored; only the name and code can be.
+		$ignored = $this->partPresence->ignored();
 
-		foreach ($this->partPresence->ignored() as $part) {
-			unset($parts[$part->value]);
-		}
-
-		// The value holds the expiry as a date, and reads one written as a date back unchanged.
-		$parts['expiry'] = $card->expiry === null ? null : (string) $card->expiry;
-
-		return new Value((object) $parts);
+		return new Value(
+			$card->number,
+			$card->expiry,
+			in_array(CreditCard\Part::Name, $ignored, true) ? null : $card->name,
+			in_array(CreditCard\Part::SecurityCode, $ignored, true) ? null : $card->securityCode,
+		);
 	}
 
 	/**
-	 * Skipped unless asked for, and skipped when there is no expiry to judge — `expiryRequired`
-	 * reports an absent one, and an expiry that was given and cannot be read never gets this far:
-	 * the value refuses it, so the whole card is unreadable.
+	 * Skipped unless asked for. A card always has an expiry by the time this is asked: one that
+	 * did not arrive makes the card incomplete, and one that cannot be read makes it unreadable.
 	 */
 	private function hasNotExpired(Value $card): ?bool
 	{
-		if (!$this->mustExpireInFuture || $card->expiry === null) {
+		if (!$this->mustExpireInFuture) {
 			return null;
 		}
 
@@ -433,15 +427,10 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 	 * Whether the expiry is close enough to now to be a real card.
 	 *
 	 * Always asked, unlike {@see self::hasNotExpired()}: a field capturing a card for later still
-	 * wants to know that `2099` was a typo. Skipped only when there is no expiry to judge, which
-	 * `expiryRequired` reports instead.
+	 * wants to know that `2099` was a typo.
 	 */
-	private function expiresWithinReach(Value $card): ?bool
+	private function expiresWithinReach(Value $card): bool
 	{
-		if ($card->expiry === null) {
-			return null;
-		}
-
 		return $card->expiry->isBeforeOrEqualTo($this->determineToday()->plusYears(self::MAX_YEARS_AHEAD));
 	}
 

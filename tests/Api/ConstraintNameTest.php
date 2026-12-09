@@ -73,7 +73,9 @@ final class ConstraintNameTest extends TestCase
 
 			// No `unambiguous`: a number is submitted with its country, so there is no ambiguity
 			// left for a constraint to report. The pairing settles it before any check runs.
-			'PhoneNumber' => ['numberRequired', 'countryRequired', 'allowedCountries', 'numberType'],
+			// No `numberRequired` or `countryRequired` either: a number without both is half a
+			// value, which the shape reports, so no constraint ever sees one.
+			'PhoneNumber' => ['allowedCountries', 'numberType'],
 
 			// No `maxBytes`, and no composition *maximums*. What a hashing algorithm can swallow
 			// is the hashing layer's business — see Field\Password — and a maximum number of
@@ -88,9 +90,13 @@ final class ConstraintNameTest extends TestCase
 			// Structured types: flat, and no longer prefixed with the field's own name. Each part
 			// a constraint concerns is carried on the result as `part` rather than spelled into
 			// the name, which is what let the dotted names go.
-			'Money' => ['currencyRequired', 'amountRequired', 'allowedCurrencies', 'minAmount', 'maxAmount', 'scale'],
+			//
+			// A part the value cannot be without — Money's currency and amount, an address's
+			// country, a card's number and expiry — has no constraint here. Without it there is
+			// only half a value, so the shape is `incomplete` and names it; its `*Required`
+			// check is reported among the shape's violations instead.
+			'Money' => ['allowedCurrencies', 'minAmount', 'maxAmount', 'scale'],
 			'Address' => [
-				'countryRequired',
 				'allowedCountries',
 				'streetRequired', 'streetLineLimit', 'streetVisitable',
 				'dependentLocalityRequired',
@@ -98,11 +104,10 @@ final class ConstraintNameTest extends TestCase
 				'subdivisionRequired', 'knownSubdivision',
 				'postalCodeRequired', 'postalCodeFormat',
 			],
-			// `numberRequired` and `expiryRequired` name a part that was not sent, so a form can
-			// mark the box. There is no `expiryFormat` beside them: an expiry that *was* sent and
-			// cannot be read is a shape failure, the same way a bad amount is on Money.
+			// There is no `expiryFormat`: an expiry that *was* sent and cannot be read is a shape
+			// failure, the same way a bad amount is on Money.
 			'CreditCard' => [
-				'numberRequired', 'expiryRequired', 'nameRequired',
+				'nameRequired',
 				'numberFormat', 'numberChecksum',
 				'expiryInFuture', 'expiryWithinReach',
 				'securityCodeRequired', 'securityCodeFormat',

@@ -76,29 +76,28 @@ final class PhoneNumberTest extends FieldTestCase
 	/**
 	 * A country chosen with nothing typed yet is a half-filled form, not a non-number.
 	 *
-	 * It used to be a shape failure alongside the rest, which reported the whole field
-	 * unreadable for the most ordinary state a phone input passes through — and named neither
-	 * the problem nor the box to mark. The country still has no counterpart: a number cannot be
-	 * read without one, so that half stays refused.
+	 * It was once a shape failure alongside the rest, which reported the whole field unreadable
+	 * for the most ordinary state a phone input passes through and named neither the problem
+	 * nor the box to mark. Then it passed the shape and failed `numberRequired`, which named the
+	 * box but let constraints be asked of half a number. Now it is what it is: incomplete.
 	 */
 	#[Test]
 	public function a_country_with_no_number_yet_names_the_missing_number(): void
 	{
 		$resolved = (new PhoneNumber(new FieldName('phone'), ['AU']))->validate((object) ['country' => 'AU']);
 
-		$this->assertShapePassed($resolved);
-		$this->assertConstraintValidationResultFailed('numberRequired', $resolved);
+		$this->assertShapeIncomplete([PhoneNumber\Part::Number], $resolved);
+		$this->assertSame([PhoneNumber\Check::NumberRequired], array_map(static fn($v) => $v->code, $resolved->violations));
 		$this->assertConstraintValidationResultSkipped('allowedCountries', $resolved);
 	}
 
 	/**
 	 * And the mirror: a number typed before a country was picked.
 	 *
-	 * This was a shape failure until this release, because libphonenumber cannot parse a
-	 * number without a region. That is still true and is why the number stays unread — but
-	 * it is a fact about this library, not about the submitter. On a field offering several
-	 * countries the country is a box somebody fills in, and "that is not a valid phone
-	 * number" named neither the problem nor the box.
+	 * libphonenumber cannot parse a number without a region, so the number stays unread — but
+	 * that is a fact about this library, not about the submitter. On a field offering several
+	 * countries the country is a box somebody fills in, and "that is not a valid phone number"
+	 * named neither the problem nor the box.
 	 */
 	#[Test]
 	public function a_number_with_no_country_yet_names_the_missing_country(): void
@@ -106,12 +105,10 @@ final class PhoneNumberTest extends FieldTestCase
 		$resolved = (new PhoneNumber(new FieldName('phone'), ['AU', 'NZ']))
 			->validate((object) ['number' => '0411 222 333']);
 
-		$this->assertShapePassed($resolved);
-		$this->assertConstraintValidationResultFailed('countryRequired', $resolved);
-
-		// Not numberRequired as well: they did type a number, and one mistake earns one
-		// message. It is skipped until there is a country to read the number against.
-		$this->assertConstraintValidationResultSkipped('numberRequired', $resolved);
+		// Not the number as well: they did type one, and one mistake earns one message. It is
+		// read once there is a country to read it against.
+		$this->assertShapeIncomplete([PhoneNumber\Part::Country], $resolved);
+		$this->assertSame([PhoneNumber\Check::CountryRequired], array_map(static fn($v) => $v->code, $resolved->violations));
 		$this->assertConstraintValidationResultSkipped('allowedCountries', $resolved);
 	}
 
