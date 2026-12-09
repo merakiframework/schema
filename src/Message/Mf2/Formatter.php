@@ -236,7 +236,7 @@ final class Formatter
 	 */
 	private static function literal(string $inner, string $source): string
 	{
-		if (strlen($inner) < 2 || !str_ends_with($inner, '|') || str_ends_with($inner, '\\|')) {
+		if (strlen($inner) < 2 || !str_ends_with($inner, '|') || self::isEscaped($inner, strlen($inner) - 1)) {
 			throw BadMessage::malformed('A "{|" that is never closed by "|}"', $source);
 		}
 
@@ -271,6 +271,23 @@ final class Formatter
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Whether the character at $position is the second half of an escape.
+	 *
+	 * It is when an odd number of backslashes runs up to it: in `a\|` the pipe is escaped, in
+	 * `a\\|` the backslashes escape each other and the pipe is itself.
+	 */
+	private static function isEscaped(string $text, int $position): bool
+	{
+		$backslashes = 0;
+
+		while ($position - $backslashes > 0 && $text[$position - $backslashes - 1] === '\\') {
+			$backslashes++;
+		}
+
+		return $backslashes % 2 === 1;
 	}
 
 	/**
