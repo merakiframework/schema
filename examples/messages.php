@@ -24,9 +24,9 @@ file_put_contents($pack . '/en.mfr', <<<'MFR'
 	shape.missing = This {$kind} is required.
 	shape.unreadable = That is not a valid {$kind}.
 
-	kind.Address = address
-	kind.EmailAddress = email address
-	kind.Password = password
+	kind.address = address
+	kind.email-address = email address
+	kind.password = password
 
 	part.postal_code = postal code
 	part.subdivision = state or region
@@ -37,7 +37,7 @@ file_put_contents($pack . '/en.mfr', <<<'MFR'
 
 	# The ladder: a more specific key wins, so "at least 12 characters" can become better advice
 	# for a password without changing what every other field says.
-	Password.minLength = Use at least {$bound} characters. A phrase of a few words is easier to remember and harder to guess.
+	password.minLength = Use at least {$bound} characters. A phrase of a few words is easier to remember and harder to guess.
 	MFR);
 
 // A variant holds only what differs. Nothing here restates `postalCodeFormat` — that message says

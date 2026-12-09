@@ -92,7 +92,7 @@ shape.unreadable = That is not a valid {$kind}.
 shape.oversized = That {$kind} is too large to send.
 shape.interrupted = That {$kind} did not arrive in full. Try again.
 
-kind.EmailAddress = email address
+kind.email-address = email address
 part.postal_code = postal code
 
 list.separator = {|, |}
@@ -101,7 +101,7 @@ list.lastSeparator = {| or |}
 minLength = Use at least {$bound} characters.
 postalCodeFormat = That is not a valid {$part} for the country you chose.
 
-Password.minLength = Use at least {$bound} characters. A phrase of a few words is easier to remember.
+password.minLength = Use at least {$bound} characters. A phrase of a few words is easier to remember.
 ```
 
 Messages are [ICU MessageFormat 2](https://unicode.org/reports/tr35/tr35-messageFormat.html), which
@@ -158,19 +158,26 @@ complete implementation.
 
 | For | Keys tried, in order |
 | --- | --- |
-| A shape failure | `EmailAddress.shape.unreadable` → `shape.unreadable` |
-| A constraint failure | `Address.postal_code.postalCodeFormat` → `Address.postalCodeFormat` → `postal_code.postalCodeFormat` → `postalCodeFormat` |
-| A part an incomplete value did not arrive with | `Money.amount.amountRequired` → `Money.amountRequired` → `amount.amountRequired` → `amountRequired` |
+| A shape failure | `email-address.shape.unreadable` → `shape.unreadable` |
+| A constraint failure | `address.postal_code.postalCodeFormat` → `address.postalCodeFormat` → `postal_code.postalCodeFormat` → `postalCodeFormat` |
+| A part an incomplete value did not arrive with | `money.amount.amountRequired` → `money.amountRequired` → `amount.amountRequired` → `amountRequired` |
 
 An incomplete value has no `shape.incomplete` sentence. It is worded part by part, by each missing
 part's `*Required` check, so "Enter an amount." lands under the amount box, where a form marks it.
 
-So a pack writes one sentence for every `minLength` in the library and overrides it for `Password`,
+So a pack writes one sentence for every `minLength` in the library and overrides it for `password`,
 which is different advice even though it is the same constraint. A rung nobody fills in costs
 nothing, and a key nobody wrote produces no message rather than an error.
 
-A field you wrote yourself is looked up under its own class name and falls through to the generic
-rung, which is usually right: the meaning is carried by the constraint's name, not by whose field
+A kind is named as a definition document names its type — `email-address`, `credit-card` — never by
+a PHP class name, so a pack is written against the format rather than against this library. The
+keys are listed in [`vocabulary-v1.json`](https://github.com/merakiframework/schema-spec/blob/main/vocabulary-v1.json)
+in meraki/schema-spec, beside the definition and resolution formats, and a test holds this library
+to that list.
+
+A field you wrote yourself is looked up under its own kind — its class's short name, kebab-cased, so
+`App\Field\TaxFileNumber` is `tax-file-number` — and falls through to the generic rung, which is
+usually right: the meaning is carried by the constraint's name, not by whose field
 emitted it. There is deliberately no walk up the parent classes — a field extending `Text` does not
 thereby mean what `Text` means.
 
@@ -222,7 +229,8 @@ vendor/bin/schema-lang validate .
 ```
 
 That is what stands in for a compiler when a package contains no code. It reads the vocabulary off
-this library's own classes, so it cannot go stale, and it catches:
+this library's own classes, so it cannot go stale — and those are held to the published vocabulary in
+meraki/schema-spec, so a pack that passes here is written in the format's terms. It catches:
 
 - a file that is not a valid resource — a line that is not `key = message`, a missing `@locale`, a
   key defined twice;

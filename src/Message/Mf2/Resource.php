@@ -22,7 +22,7 @@ namespace Meraki\Schema\Message\Mf2;
  *
  * ### Keys are looked up, not iterated
  *
- * A key is a path through a specificity ladder — `Address.postal_code.postalCodeFormat` down to
+ * A key is a path through a specificity ladder — `address.postal_code.postalCodeFormat` down to
  * `postalCodeFormat` — and {@see Mf2Translator} walks it. Nothing reads these in order, so nothing
  * depends on the order they were written in.
  */

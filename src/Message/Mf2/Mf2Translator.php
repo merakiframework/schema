@@ -21,15 +21,19 @@ use Meraki\Schema\Message\Translator;
  *
  * | For | Keys, in order |
  * | --- | --- |
- * | A shape failure | `EmailAddress.shape.unreadable`, `shape.unreadable` |
- * | A violation — a failed constraint, or a part an incomplete value arrived without | `Address.postal_code.postalCodeFormat`, `Address.postalCodeFormat`, `postal_code.postalCodeFormat`, `postalCodeFormat` |
+ * | A shape failure | `email-address.shape.unreadable`, `shape.unreadable` |
+ * | A violation — a failed constraint, or a part an incomplete value arrived without | `address.postal_code.postalCodeFormat`, `address.postalCodeFormat`, `postal_code.postalCodeFormat`, `postalCodeFormat` |
  *
  * So a pack can write one sentence for every `minLength` in the library and then override it for
- * `Password`, which is a different kind of advice even though it is the same constraint. A rung
+ * `password`, which is a different kind of advice even though it is the same constraint. A rung
  * nobody fills in costs nothing.
  *
- * A field somebody else wrote is looked up under its own class name and falls through to the
- * generic rung, which is usually right: the meaning is carried by the constraint's name, not by
+ * A kind is named as a definition document names its type, by {@see Field\Kind}: `credit-card`,
+ * never `CreditCard`. The keys are the ones meraki/schema-spec lists in `vocabulary-v1.json`, so a
+ * pack is written against the format rather than against this library's classes.
+ *
+ * A field somebody else wrote is looked up under its own kind — `App\Field\Isbn` is `isbn` — and
+ * falls through to the generic rung, which is usually right: the meaning is carried by the constraint's name, not by
  * whose field emitted it. There is deliberately no walk up the parent classes — a field extending
  * `Text` does not thereby mean what `Text` means.
  *
@@ -68,7 +72,7 @@ final class Mf2Translator implements Translator
 		// The word the document writes, so a pack's key and a document's shape cannot disagree.
 		$problem = $shape->jsonSerialize();
 
-		$kind = self::kindOf($field);
+		$kind = (string) Field\Kind::of($field);
 
 		return $this->render(
 			["{$kind}.shape.{$problem}", "shape.{$problem}"],
@@ -81,7 +85,7 @@ final class Mf2Translator implements Translator
 
 	public function forViolation(Field $field, Field\Violation $violation): ?string
 	{
-		$kind = self::kindOf($field);
+		$kind = (string) Field\Kind::of($field);
 		$part = $violation->part === null ? null : (string) $violation->part->value;
 		$name = $violation->name;
 
@@ -132,7 +136,7 @@ final class Mf2Translator implements Translator
 		return $message === null ? $fallback : $this->formatter->format($message, []);
 	}
 
-	/** The type's name in this language — "email address" for `EmailAddress`. */
+	/** The type's name in this language — "email address" for `email-address`. */
 	private function nameOfKind(string $kind): string
 	{
 		return $this->word("kind.{$kind}", $kind) ?? $kind;
@@ -182,17 +186,5 @@ final class Mf2Translator implements Translator
 		return implode($this->word('list.separator', self::DEFAULT_SEPARATOR) ?? self::DEFAULT_SEPARATOR, $items)
 			. ($this->word('list.lastSeparator', self::DEFAULT_LAST_SEPARATOR) ?? self::DEFAULT_LAST_SEPARATOR)
 			. $last;
-	}
-
-	/**
-	 * The field's type, as a pack names it: the class's short name, so `Meraki\Schema\Field\Money`
-	 * is `Money` and somebody's own `App\Field\Abn` is `Abn`.
-	 */
-	private static function kindOf(Field $field): string
-	{
-		$class = $field::class;
-		$at = strrpos($class, '\\');
-
-		return $at === false ? $class : substr($class, $at + 1);
 	}
 }

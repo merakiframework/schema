@@ -53,7 +53,7 @@ final class Mf2TranslatorTest extends TestCase
 		$field = (new Field\Password(new FieldName('secret')))->minLengthOf(12);
 		$translator = self::translator(
 			"minLength = Use at least {\$bound} characters.\n"
-			. 'Password.minLength = Choose a passphrase of at least {$bound} characters.',
+			. 'password.minLength = Choose a passphrase of at least {$bound} characters.',
 		);
 
 		$this->assertSame(
@@ -70,8 +70,8 @@ final class Mf2TranslatorTest extends TestCase
 
 		$translator = self::translator(
 			"postalCodeFormat = generic\n"
-			. "Address.postalCodeFormat = by field\n"
-			. 'Address.postal_code.postalCodeFormat = by part',
+			. "address.postalCodeFormat = by field\n"
+			. 'address.postal_code.postalCodeFormat = by part',
 		);
 
 		$this->assertSame('by part', $translator->forViolation($field, Violation::from($result)));
@@ -90,7 +90,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$translator = self::translator(
 			"amountRequired = generic\n"
-			. 'Money.amount.amountRequired = Enter the {$part}.' . "\n"
+			. 'money.amount.amountRequired = Enter the {$part}.' . "\n"
 			. 'part.amount = price',
 		);
 
@@ -116,7 +116,7 @@ final class Mf2TranslatorTest extends TestCase
 		// language, which is what lets the formatter stay as small as it is.
 		$field = new Field\EmailAddress(new FieldName('email'));
 		$translator = self::translator(
-			"kind.EmailAddress = email address\n"
+			"kind.email-address = email address\n"
 			. 'shape.unreadable = That is not a valid {$kind}.',
 		);
 
@@ -127,14 +127,14 @@ final class Mf2TranslatorTest extends TestCase
 	}
 
 	#[Test]
-	public function an_untranslated_kind_falls_back_to_its_class_name(): void
+	public function an_untranslated_kind_falls_back_to_the_type_a_document_writes(): void
 	{
-		$field = self::text();
+		$field = new Field\EmailAddress(new FieldName('email'));
 
 		$this->assertSame(
-			'That is not a Text.',
-			self::translator('shape.unreadable = That is not a {$kind}.')
-				->forShape($field, Field\ShapeValidationResult::unreadable()),
+			'That is not a valid email-address.',
+			self::translator('shape.unreadable = That is not a valid {$kind}.')
+				->forShape($field, $field->validate('nope')->shape),
 		);
 	}
 

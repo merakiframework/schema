@@ -658,6 +658,32 @@ check concerns moves from the constraint to the case, so `Constraint` loses its 
 | `new Constraint('postcode', $check, $bound, Part::PostalCode, $boundFor)` | `new Constraint(Check::Postcode, $check, $bound, $boundFor)`, with `Check::Postcode->part()` returning `Part::PostalCode` |
 | `ConstraintValidationResult::fail('isbn13', $part, $bound)` | `ConstraintValidationResult::fail(Isbn\Check::Isbn13, $bound)` |
 
+### A language pack names a kind as the documents do
+
+A key's kind segment is the field's type as a definition document writes it, not its PHP class
+name. The keys a pack may define are now part of the format: meraki/schema-spec lists them in
+`vocabulary-v1.json`, and this library is held to that list.
+
+| Was | Is |
+| --- | --- |
+| `kind.EmailAddress = email address` | `kind.email-address = email address` |
+| `Password.minLength = …` | `password.minLength = …` |
+| `CreditCard.number.numberChecksum = …` | `credit-card.number.numberChecksum = …` |
+| `Money.shape.unreadable = …` | `money.shape.unreadable = …` |
+
+Generic keys — `minLength`, `shape.missing`, `part.postal_code`, `list.separator` — are unchanged.
+`vendor/bin/schema-lang validate .` names every key a pack still writes the old way, and
+`schema-lang keys` prints the new set.
+
+A field you wrote is named by the same rule: its class's short name, kebab-cased, so `Isbn.isbn13`
+becomes `isbn.isbn13` and `App\Field\TaxFileNumber` is `tax-file-number`. `Field\Kind::of($field)`
+says what yours is called. A `Field\MalformedValue` message names the kind the same way:
+`email-address: …`, where it said `EmailAddress: …`.
+
+Why: a pack is written by translators who never read this library's source, and was the one place
+a PHP class name leaked into anything another implementation reads. A UI drawing a resolution
+already has `credit-card`; now it builds a key from it without a table of class names.
+
 ### Rules
 
 Rules are built as values and then added, instead of being declared inline through a closure

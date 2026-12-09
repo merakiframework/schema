@@ -19,6 +19,12 @@ use ReflectionClass;
  * cannot go stale, which is the failure this is here to prevent: a pack quietly missing wording for
  * a constraint added two releases ago.
  *
+ * The vocabulary is published, too, as `vocabulary-v1.json` in meraki/schema-spec, so a pack is
+ * written against the format rather than against this library, and an implementation in another
+ * language words its verdicts under the same keys. Kinds are named as the documents name field
+ * types, by {@see Field\Kind}. A test holds what is read here to exactly what the format lists, so
+ * a check added to a field is a key the format gains in the same release.
+ *
  *     vendor/bin/schema-lang validate .     # in a pack's own CI
  *     vendor/bin/schema-lang keys           # what a pack may define
  *
@@ -49,7 +55,7 @@ final class Vocabulary
 
 	/**
 	 * One built instance of every field this library ships, keyed by the name a pack calls it —
-	 * the class's short name.
+	 * its kind, `phone-number` for `PhoneNumber`.
 	 *
 	 * @return array<string, Field>
 	 */
@@ -62,8 +68,7 @@ final class Vocabulary
 		$fields = [];
 
 		foreach (glob(dirname(__DIR__) . '/Field/*.php') ?: [] as $file) {
-			$kind = basename($file, '.php');
-			$class = Field::class . '\\' . $kind;
+			$class = Field::class . '\\' . basename($file, '.php');
 
 			if (!class_exists($class) || !is_a($class, Field::class, true)) {
 				continue;
@@ -73,7 +78,8 @@ final class Vocabulary
 				continue;
 			}
 
-			$fields[$kind] = self::build($class, $kind);
+			$kind = Field\Kind::ofClass($class)->name;
+			$fields[$kind] = self::build($class);
 		}
 
 		ksort($fields);
@@ -286,7 +292,7 @@ final class Vocabulary
 	 *
 	 * @param class-string<Field> $class
 	 */
-	private static function build(string $class, string $kind): Field
+	private static function build(string $class): Field
 	{
 		$name = new FieldName('f');
 
@@ -298,7 +304,7 @@ final class Vocabulary
 			Field\Collection::class => new Field\Collection($name, new Field\Text(new FieldName('item'))),
 			Field\Slot::class => new Field\Slot($name, self::sourceNobodyAsks()),
 			Field\CreditCard::class => new Field\CreditCard($name, TimeZoneRegion::of('UTC')),
-			default => self::buildPlain($class, $kind),
+			default => self::buildPlain($class),
 		};
 	}
 
@@ -330,12 +336,12 @@ final class Vocabulary
 	 * @param class-string<Field> $class
 	 * @throws IncompleteVocabulary if the field needs more than a name and nobody has said what
 	 */
-	private static function buildPlain(string $class, string $kind): Field
+	private static function buildPlain(string $class): Field
 	{
 		$constructor = (new ReflectionClass($class))->getConstructor();
 
 		if ($constructor !== null && $constructor->getNumberOfRequiredParameters() > 1) {
-			throw IncompleteVocabulary::fieldNeedsMoreThanAName($kind, self::class);
+			throw IncompleteVocabulary::fieldNeedsMoreThanAName($class, self::class);
 		}
 
 		return new $class(new FieldName('f'));

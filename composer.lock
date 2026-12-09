@@ -1342,12 +1342,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/merakiframework/schema-spec.git",
-                "reference": "d980ebc941d6b815da61622281568cec534dd8c0"
+                "reference": "e17af20ea1dcfead8b4a6a806d53db1cd56857a6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/d980ebc941d6b815da61622281568cec534dd8c0",
-                "reference": "d980ebc941d6b815da61622281568cec534dd8c0",
+                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/e17af20ea1dcfead8b4a6a806d53db1cd56857a6",
+                "reference": "e17af20ea1dcfead8b4a6a806d53db1cd56857a6",
                 "shasum": ""
             },
             "default-branch": true,
@@ -1356,7 +1356,7 @@
             "license": [
                 "MIT"
             ],
-            "description": "The JSON document formats of meraki/schema — definitions and resolutions — defined as JSON Schema and shared by every implementation.",
+            "description": "The JSON document formats of meraki/schema — definitions, resolutions and the message vocabulary language packs are written against — defined as JSON Schema and shared by every implementation.",
             "homepage": "https://github.com/merakiframework/schema-spec",
             "keywords": [
                 "Forms",

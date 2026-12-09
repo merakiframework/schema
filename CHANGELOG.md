@@ -10,6 +10,40 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A language pack names a kind as the documents do
+
+`b2f0947b` · 2026-12-09
+
+The keys a language pack may define are now part of the format:
+meraki/schema-spec lists them in vocabulary-v1.json, and a test holds
+this library to that list exactly — every key, in the same three
+families, each naming the same variables, built from the same kinds,
+checks and parts. A check added to a field is a key the format gains in
+the same release, so a pack in another language is never a release
+behind.
+
+A key's kind segment is the field type a definition writes, not the PHP
+class name: kind.email-address, password.minLength,
+credit-card.number.numberChecksum. Field\Kind names a kind by one rule —
+the class's short name, kebab-cased — which gives every shipped type
+exactly the name the document format uses, and gives a field somebody
+else wrote a name too (App\Field\Isbn is isbn). The translator, the
+vocabulary and MalformedValue all name kinds through it.
+
+Every resolution this library writes now validates against the stricter
+format, where a constraint is named by a known check and a part by a
+known part.
+
+### Satisfy PHPStan on the half-value change
+
+`bb990b4a` · 2026-12-09
+
+A card's well-formed-number check always answers, so it returns bool rather than ?bool. The
+expiry reads through -> where ?? already handles a month that is not one, a phone number's
+refusal interpolates its region, and a street's lines are narrowed by the loop that checks them,
+so the @var restating it goes. The presence test narrows the input to an address's before
+reading a part from it.
+
 ### Half a value is incomplete, and says which parts it lacks
 
 `e1ec2f50` · 2026-12-09

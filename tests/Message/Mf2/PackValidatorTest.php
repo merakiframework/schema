@@ -97,7 +97,7 @@ final class PackValidatorTest extends TestCase
 	{
 		// `kind.*` and `part.*` are the raw material a message is assembled from, so nothing is
 		// available to them yet.
-		$problems = $this->check("@locale = en\nkind.Text = a {\$kind}");
+		$problems = $this->check("@locale = en\nkind.text = a {\$kind}");
 
 		$this->assertCount(1, $problems);
 		$this->assertStringContainsString('$kind', $problems[0]);
@@ -151,9 +151,9 @@ final class PackValidatorTest extends TestCase
 		// So it cannot go stale. A constraint added to a field is a key a pack may define the same
 		// day, with nothing here to update.
 		$this->assertContains('minLength', Vocabulary::constraintNames());
-		$this->assertContains('Address', Vocabulary::kinds());
+		$this->assertContains('address', Vocabulary::kinds());
 		$this->assertContains('postal_code', Vocabulary::partNames());
-		$this->assertContains('Address.postal_code.postalCodeFormat', Vocabulary::keys());
+		$this->assertContains('address.postal_code.postalCodeFormat', Vocabulary::keys());
 	}
 
 	#[Test]
@@ -162,11 +162,11 @@ final class PackValidatorTest extends TestCase
 		// Every rung Mf2Translator tries has to be a key the validator accepts, or a pack doing the
 		// right thing would fail its own build.
 		foreach ([
-			'Address.postal_code.postalCodeFormat',
-			'Address.postalCodeFormat',
+			'address.postal_code.postalCodeFormat',
+			'address.postalCodeFormat',
 			'postal_code.postalCodeFormat',
 			'postalCodeFormat',
-			'Text.shape.missing',
+			'text.shape.missing',
 			'shape.missing',
 		] as $key) {
 			$this->assertNotNull(Vocabulary::variablesFor($key), $key);

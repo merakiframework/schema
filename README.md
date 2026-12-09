@@ -172,8 +172,8 @@ is an **installable language pack** — data, not code:
 composer require meraki/schema-language-english:dev-main
 ```
 
-`dev-main` while 2.0 is in alpha: the pack tracks a vocabulary that is still moving, so there is
-nothing stable to pin to yet.
+`dev-main` while 2.0 is in alpha: the pack is written against the message vocabulary in
+meraki/schema-spec, which is still moving, so there is nothing stable to pin to yet.
 
 ```php
 use Meraki\Schema\Message\Mf2\Mf2Provider;

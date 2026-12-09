@@ -94,7 +94,7 @@ final class SchemaMessagesTest extends TestCase
 		// `part.postal_code` and every message that mentions one follows.
 		$provider = Mf2Provider::fromDirectory(self::PACK);
 
-		$this->assertNull($provider->merged('en-AU')?->get('Address.postal_code.postalCodeFormat'));
+		$this->assertNull($provider->merged('en-AU')?->get('address.postal_code.postalCodeFormat'));
 	}
 
 	#[Test]

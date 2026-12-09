@@ -3,9 +3,9 @@
 shape.missing = This {$kind} is required.
 shape.unreadable = That is not a valid {$kind}.
 
-kind.Text = text
-kind.Address = address
-kind.Money = amount
+kind.text = text
+kind.address = address
+kind.money = amount
 
 part.postal_code = postal code
 part.country = country
@@ -25,4 +25,4 @@ amountRequired = Enter an amount.
 allowedCountries = Choose one of these countries: {$bound}.
 accepted = You have to accept this to continue.
 
-Password.minLength = Choose a passphrase of at least {$bound} characters.
+password.minLength = Choose a passphrase of at least {$bound} characters.

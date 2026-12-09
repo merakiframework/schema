@@ -178,8 +178,8 @@ final class UnreceivedTest extends TestCase
 		$translator = new Mf2Translator('en', Resource::parse(
 			"@locale = en\n"
 			. "shape.oversized = That {\$kind} is too large.\n"
-			. "File.shape.interrupted = The upload did not finish.\n"
-			. 'kind.File = file',
+			. "file.shape.interrupted = The upload did not finish.\n"
+			. 'kind.file = file',
 		));
 		$field = self::application()->fields->getByName('cv');
 
@@ -190,7 +190,7 @@ final class UnreceivedTest extends TestCase
 	#[Test]
 	public function a_pack_may_define_both_and_is_expected_to(): void
 	{
-		foreach (['shape.oversized', 'shape.interrupted', 'File.shape.oversized', 'File.shape.interrupted'] as $key) {
+		foreach (['shape.oversized', 'shape.interrupted', 'file.shape.oversized', 'file.shape.interrupted'] as $key) {
 			$this->assertContains($key, Vocabulary::keys());
 		}
 	}

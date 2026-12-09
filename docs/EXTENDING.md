@@ -156,11 +156,12 @@ for a field its author never anticipated.
 
 ### Your field's messages
 
-Nothing to register. A language pack looks up your constraint under your class's short name and
+Nothing to register. A language pack looks up your constraint under your field's kind — its class's
+short name, kebab-cased, the way the shipped fields are named (`credit-card`, `date-time`) — and
 falls through to the generic rung:
 
 ```
-Isbn.isbn13      # wording for your field in particular
+isbn.isbn13      # wording for your field in particular
 isbn13           # wording for that constraint wherever it appears
 ```
 
