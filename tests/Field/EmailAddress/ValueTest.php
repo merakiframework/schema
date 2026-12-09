@@ -117,7 +117,7 @@ final class ValueTest extends TestCase
 			new Value(str_repeat('a', 65) . '@example.test');
 		} catch (MalformedValue $e) {
 			$this->assertStringContainsString('64', $e->getMessage());
-			$this->assertStringContainsString('EmailAddress', $e->getMessage(), 'the kind is named by its class, so a pack owns the words');
+			$this->assertStringContainsString('email-address', $e->getMessage(), 'the kind is named as a document names it, so a pack owns the words');
 
 			return;
 		}

@@ -102,6 +102,46 @@ final class SpecificationTest extends TestCase
 		return $definition;
 	}
 
+	/**
+	 * @return stdClass the message vocabulary's definition, decoded
+	 */
+	private static function vocabularyDefinition(): stdClass
+	{
+		$file = InstalledVersions::getInstallPath('meraki/schema-spec') . '/vocabulary-v1.json';
+		$definition = json_decode((string) file_get_contents($file));
+
+		self::assertInstanceOf(stdClass::class, $definition, "{$file} is not a JSON object.");
+
+		return $definition;
+	}
+
+	/**
+	 * One enum from the vocabulary's definitions, sorted, so a test compares sets rather than the
+	 * order somebody happened to write them in.
+	 *
+	 * @return list<mixed>
+	 */
+	private static function vocabularyList(string $definition): array
+	{
+		$listed = self::vocabularyDefinition()->{'$defs'}->{$definition}->enum ?? null;
+
+		self::assertIsArray($listed, "vocabulary-v1.json has no '{$definition}' list.");
+		sort($listed);
+
+		return array_values($listed);
+	}
+
+	/**
+	 * @param list<string> $names
+	 * @return list<string>
+	 */
+	private static function sorted(array $names): array
+	{
+		sort($names);
+
+		return array_values($names);
+	}
+
 	#[Test]
 	public function the_resolution_definition_is_the_edition_this_library_writes(): void
 	{
@@ -207,6 +247,7 @@ final class SpecificationTest extends TestCase
 		$validator = new Validator();
 		$validator->resolver()?->registerRaw(self::definition(), Version::CURRENT->value);
 		$validator->resolver()?->registerRaw(self::resolutionDefinition(), ResolutionVersion::CURRENT->value);
+		$validator->resolver()?->registerRaw(self::vocabularyDefinition(), (string) self::vocabularyDefinition()->{'$id'});
 
 		$outcome = $validator->validate(json_decode((string) json_encode($result)), ResolutionVersion::CURRENT->value);
 		$errors = $outcome->error() === null ? [] : (new ErrorFormatter())->format($outcome->error());
@@ -246,6 +287,55 @@ final class SpecificationTest extends TestCase
 			array_values(array_diff(array_map(static fn(ShapeProblem $problem): string => lcfirst($problem->name), ShapeProblem::cases()), ['incomplete'])),
 			Vocabulary::SHAPE_PROBLEMS,
 		);
+	}
+
+	/**
+	 * A language pack is written against the format's vocabulary, not this library's classes, so
+	 * the keys a pack may define here are exactly the keys the format lists — kind by kind, in the
+	 * same three families, each naming the same variables. A check added to a field is a key the
+	 * format has to gain before this passes, which is what keeps a pack in another language from
+	 * being a release behind.
+	 */
+	#[Test]
+	public function a_pack_may_define_exactly_the_keys_the_format_lists(): void
+	{
+		$families = ['word' => [], 'shapeMessage' => [], 'violationMessage' => []];
+
+		foreach (Vocabulary::keys() as $key) {
+			$family = match (Vocabulary::variablesFor($key)) {
+				[] => 'word',
+				Vocabulary::SHAPE_VARIABLES => 'shapeMessage',
+				Vocabulary::CONSTRAINT_VARIABLES => 'violationMessage',
+				default => self::fail("{$key} names variables no family of keys names."),
+			};
+
+			$families[$family][] = $key;
+		}
+
+		foreach ($families as $family => $keys) {
+			$this->assertSame(self::sorted($keys), self::vocabularyList($family), $family);
+		}
+	}
+
+	#[Test]
+	public function a_message_may_name_exactly_the_variables_the_format_lists(): void
+	{
+		$this->assertSame(self::sorted(Vocabulary::SHAPE_VARIABLES), self::vocabularyList('shapeVariable'));
+		$this->assertSame(self::sorted(Vocabulary::CONSTRAINT_VARIABLES), self::vocabularyList('violationVariable'));
+	}
+
+	/**
+	 * The names a key is built from, each against the format: a kind is the type a definition
+	 * writes, a check is what a resolution calls a constraint, a part is what input arrives under.
+	 */
+	#[Test]
+	public function a_key_is_built_from_the_names_the_documents_use(): void
+	{
+		$this->assertSame(self::sorted(array_keys(Types::FIELDS)), self::vocabularyList('kind'));
+		$this->assertSame(self::sorted(Vocabulary::kinds()), self::vocabularyList('kind'));
+		$this->assertSame(Vocabulary::constraintNames(), self::vocabularyList('check'));
+		$this->assertSame(Vocabulary::partNames(), self::vocabularyList('part'));
+		$this->assertSame(self::sorted(Vocabulary::SHAPE_PROBLEMS), self::vocabularyList('shapeProblem'));
 	}
 
 	/**

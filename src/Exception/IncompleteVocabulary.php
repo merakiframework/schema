@@ -20,12 +20,13 @@ use LogicException;
  */
 final class IncompleteVocabulary extends LogicException implements Exception
 {
-	public static function fieldNeedsMoreThanAName(string $kind, string $vocabulary): self
+	/** @param class-string $field */
+	public static function fieldNeedsMoreThanAName(string $field, string $vocabulary): self
 	{
 		return new self(sprintf(
-			'Field\\%s needs more than a name to build, so %s cannot report what it says. Add it '
+			'%s needs more than a name to build, so %s cannot report what it says. Add it '
 			. 'to build() with the smallest arguments that satisfy it.',
-			$kind,
+			$field,
 			$vocabulary,
 		));
 	}

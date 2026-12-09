@@ -75,17 +75,17 @@ final class MalformedValue extends InvalidArgumentException implements Exception
 	}
 
 	/**
-	 * The kind a value class belongs to — `EmailAddress` for `Field\EmailAddress\Value`.
+	 * The kind a value class belongs to — `email-address` for `Field\EmailAddress\Value`.
 	 *
-	 * The last segment is almost always `Value`, which names nothing, so the one above it is what
-	 * a reader needs. Same rule a language pack uses to find `kind.EmailAddress`, which is why the
-	 * class is carried rather than a word: one derivation, not two spellings.
+	 * The last segment is almost always `Value`, which names nothing, so the field's class above it
+	 * is what a reader needs. Named by {@see Kind}, the rule a language pack's `kind.email-address`
+	 * and a document's type both follow, which is why the class is carried rather than a word: one
+	 * derivation, not two spellings.
 	 */
 	private static function kindOf(string $class): string
 	{
-		$segments = explode('\\', $class);
-		$last = array_pop($segments) ?? $class;
+		$field = str_ends_with($class, '\\Value') ? substr($class, 0, -strlen('\\Value')) : $class;
 
-		return $last === 'Value' && $segments !== [] ? (string) array_pop($segments) : $last;
+		return Kind::ofClass($field)->name;
 	}
 }

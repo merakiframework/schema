@@ -155,7 +155,7 @@ final class PackValidator
 	 * every constraint name at its generic rung, and a name for every kind and part a message can
 	 * interpolate.
 	 *
-	 * Deliberately the generic rungs only. The specific ones — `Password.minLength` — exist so a
+	 * Deliberately the generic rungs only. The specific ones — `password.minLength` — exist so a
 	 * pack can say something better, and not having a better thing to say is not a gap.
 	 *
 	 * @return list<string>

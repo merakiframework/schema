@@ -10,6 +10,16 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Satisfy PHPStan on the half-value change
+
+`bb990b4a` · 2026-12-09
+
+A card's well-formed-number check always answers, so it returns bool rather than ?bool. The
+expiry reads through -> where ?? already handles a month that is not one, a phone number's
+refusal interpolates its region, and a street's lines are narrowed by the loop that checks them,
+so the @var restating it goes. The presence test narrows the input to an address's before
+reading a part from it.
+
 ### Half a value is incomplete, and says which parts it lacks
 
 `e1ec2f50` · 2026-12-09
