@@ -98,21 +98,21 @@ and the euro spans twenty.
 
 | Field | Configuration | Constraint names | Value |
 | --- | --- | --- | --- |
-| `Address` | `allowCountries()`, `clearAllowedCountries()`, `ignorePart()`, `makePartOptional()`, `makePartRequired()`, `minPrecisionOf()`, `mustBeVisitable()` | `countryRequired`, `allowedCountries`, `streetRequired`, `streetLineLimit`, `streetVisitable`, `dependentLocalityRequired`, `localityRequired`, `subdivisionRequired`, `knownSubdivision`, `postalCodeRequired`, `postalCodeFormat` | `Address\Value` |
+| `Address` | `allowCountries()`, `clearAllowedCountries()`, `ignorePart()`, `makePartOptional()`, `makePartRequired()`, `minPrecisionOf()`, `mustBeVisitable()` | `allowedCountries`, `streetRequired`, `streetLineLimit`, `streetVisitable`, `dependentLocalityRequired`, `localityRequired`, `subdivisionRequired`, `knownSubdivision`, `postalCodeRequired`, `postalCodeFormat` | `Address\Value` |
 | `Boolean` | `mustBeAccepted()` | `accepted` | `Boolean\Value` |
 | `Collection` | `allowDuplicates()`, `maxCountOf()`, `minCountOf()` | `minCount`, `maxCount`, `unique` | `Collection\Value` |
-| `CreditCard` | `ignorePart()`, `makePartOptional()`, `makePartRequired()`, `mustExpireInFuture()` | `numberRequired`, `expiryRequired`, `nameRequired`, `numberFormat`, `numberChecksum`, `expiryInFuture`, `expiryWithinReach`, `securityCodeRequired`, `securityCodeFormat` | `CreditCard\Value` |
+| `CreditCard` | `ignorePart()`, `makePartOptional()`, `makePartRequired()`, `mustExpireInFuture()` | `nameRequired`, `numberFormat`, `numberChecksum`, `expiryInFuture`, `expiryWithinReach`, `securityCodeRequired`, `securityCodeFormat` | `CreditCard\Value` |
 | `Date` | `after()`, `atIntervalsOf()`, `from()`, `through()`, `until()` | `from`, `after`, `until`, `through`, `interval` | `Date\Value` |
 | `DateTime` | `after()`, `atIntervalsOf()`, `from()`, `through()`, `until()` | `from`, `after`, `until`, `through`, `interval`, `precision` | `DateTime\Value` |
 | `Duration` | `inIncrementsOf()`, `maxValueOf()`, `minValueOf()` | `minValue`, `maxValue`, `step` | `Duration\Value` |
 | `EmailAddress` | `allowDomains()`, `clearAllowedDomains()`, `clearDisallowedDomains()`, `disallowDomains()`, `maxLengthOf()`, `minLengthOf()` | `minLength`, `maxLength`, `allowedDomains`, `disallowedDomains` | `EmailAddress\Value` |
 | `Enum` | — | — | `Enum\Value` |
 | `File` | `allowDocuments()`, `allowImages()`, `allowTypes()`, `allowVideos()`, `clearAllowedTypes()`, `clearDisallowedTypes()`, `disallowScripts()`, `disallowTypes()`, `maxSizeOf()`, `minSizeOf()` | `minSize`, `maxSize`, `allowedTypes`, `disallowedTypes` | `File\Value` |
-| `Money` | `allowCurrencies()`, `clearAllowedCurrencies()`, `maxAmountOf()`, `minAmountOf()` | `currencyRequired`, `amountRequired`, `allowedCurrencies`, `minAmount`, `maxAmount`, `scale` | `Money\Value` |
+| `Money` | `allowCurrencies()`, `clearAllowedCurrencies()`, `maxAmountOf()`, `minAmountOf()` | `allowedCurrencies`, `minAmount`, `maxAmount`, `scale` | `Money\Value` |
 | `Name` | `maxLengthOf()`, `minLengthOf()` | `minLength`, `maxLength` | `Name\Value` |
 | `Number` | `clearStep()`, `inIncrementsOf()`, `maxPrecisionOf()`, `maxValueOf()`, `minValueOf()`, `scaleTo()` | `minValue`, `maxValue`, `step`, `scale`, `maxPrecision` | `Number\Value` |
 | `Password` | `maxLengthOf()`, `minLengthOf()`, `minNumberOfDigits()`, `minNumberOfLowercaseChars()`, `minNumberOfSymbols()`, `minNumberOfUppercaseChars()`, `minStrengthOf()` | `minLength`, `maxLength`, `minStrength`, `minUppercaseChars`, `minLowercaseChars`, `minDigits`, `minSymbols` | `Password\Value` |
-| `PhoneNumber` | `allowCountries()`, `clearAllowedCountries()`, `ofType()` | `numberRequired`, `countryRequired`, `allowedCountries`, `numberType` | `PhoneNumber\Value` |
+| `PhoneNumber` | `allowCountries()`, `clearAllowedCountries()`, `ofType()` | `allowedCountries`, `numberType` | `PhoneNumber\Value` |
 | `Slot` | `offeredBy()` | `available` | `Slot\Value` |
 | `Text` | `maxLengthOf()`, `minLengthOf()`, `mustMatch()` | `minLength`, `maxLength`, `pattern` | `Text\Value` |
 | `Time` | `after()`, `atIntervalsOf()`, `from()`, `through()`, `until()` | `from`, `after`, `until`, `through`, `interval`, `precision` | `Time\Value` |
@@ -120,7 +120,16 @@ and the euro spans twenty.
 | `Uuid` | `allowVersions()`, `clearAllowedVersions()` | `allowedVersions` | `Uuid\Value` |
 
 **Shared by every field**, so not repeated above: `defaultsTo()`, `makeOptional()`,
-`makeRequired()`, `equals()`, `resolve()`, `validate()`, `resolvedValueFor()`.
+`makeRequired()`, `equals()`, `resolve()`, `validate()`, `resolvedValueFor()`,
+`resolvedInputFor()`.
+
+**A part a value cannot be without has no constraint.** Money's currency and amount, a card's
+number and expiry, a phone number's number and country, and an address's country are checked by
+the shape. Without one there is only half a value, so the shape is `incomplete` and names the
+missing parts, and no constraint runs. Their `amountRequired`, `currencyRequired`,
+`numberRequired`, `expiryRequired` and `countryRequired` are still cases of the field's `Check`
+enum and words in a language pack. They are reported among `$result->violations`, which lists
+the shape's violations and then each failed constraint, each as a `Field\Violation`.
 
 One row worth reading twice. **`Enum` reports no constraints** — the list of cases *is* the type, so a
 value outside it is a shape failure, the same way an unparseable string is for `Date`.
@@ -398,7 +407,8 @@ $schema->validate((object) [
 ```
 
 `0411 222 333` means nothing without a country and `12.50` means nothing without a currency, so
-neither is accepted alone. `+61…` does not help either: the `+1` prefix covers **twenty-five**
+neither is accepted alone. Each is half a value: the shape is `incomplete` and names the part
+that is missing, and nothing else is judged until it arrives. `+61…` does not help either: the `+1` prefix covers **twenty-five**
 regions, and libphonenumber answers `null` when asked which one a bare `+1` number is from.
 
 ### `Address` is one field, and the country is always submitted
@@ -733,10 +743,12 @@ applies as pending, carrying its bound, so the blank form is the same document w
 `pending`. That is where a UI gets `minlength="8"` for a password nobody configured: baselines
 reach a UI here, and never through the definition document.
 
-**`shape` is one word:** `passed`, `pending`, `skipped`, `missing`, `unreadable`, `oversized` or
-`interrupted`. The failures are written as themselves because "this is required" and "that is not
-a date" are different sentences. The last two come only from a port saying something never arrived
-whole (`Field\Unreceived`), and their `given` is `null`.
+**`shape` is one word:** `passed`, `pending`, `skipped`, `missing`, `unreadable`, `incomplete`,
+`oversized` or `interrupted`. The failures are written as themselves because "this is required"
+and "that is not a date" are different sentences. `incomplete` is a value made of parts that
+arrived without one it cannot be without, and that entry adds `missingParts`, such as
+`["amount"]`, for a form to mark. The last two come only from a port saying something never
+arrived whole (`Field\Unreceived`), and their `given` is `null`.
 
 **Messages already worded**, in `locale` — the language the provider actually had, or `null` when
 nothing was worded. A field with named parts writes `{"whole": […], "parts": {"postal_code": […]}}`;

@@ -6,6 +6,7 @@ namespace Meraki\Schema\Json;
 use Meraki\Schema\Definition;
 use Meraki\Schema\Field;
 use Meraki\Schema\Field\Password\Strength;
+use Meraki\Schema\Field\ShapeProblem;
 use Meraki\Schema\Field\Unreceived;
 use Meraki\Schema\Message\Mf2\Mf2Provider;
 use Meraki\Schema\Message\Vocabulary;
@@ -139,6 +140,15 @@ final class SpecificationTest extends TestCase
 			messages: $pack,
 		)];
 
+		$checkout = new Definition('UTC', 'checkout');
+		$checkout->add($checkout->createMoneyField('price', ['AUD' => 2]));
+
+		yield 'money without an amount' => [$checkout->validate(
+			(object) ['price' => (object) ['currency' => 'AUD']],
+			locale: 'en',
+			messages: $pack,
+		)];
+
 		$household = new Definition('UTC', 'household');
 		$household->add($household->createCollectionField(
 			'members',
@@ -220,13 +230,21 @@ final class SpecificationTest extends TestCase
 	/**
 	 * Every way a shape can fail is a word a reader has to be ready for, so the format lists
 	 * exactly those, beside the three verdicts that are not failures.
+	 *
+	 * Read from the enum rather than from the pack's `shape.*` keys, because one problem has no
+	 * key: an incomplete value is worded part by part, by the `*Required` check of each part
+	 * that did not arrive.
 	 */
 	#[Test]
 	public function the_resolution_format_allows_exactly_the_shape_words_there_are(): void
 	{
 		$this->assertSame(
-			['passed', 'pending', 'skipped', ...Vocabulary::SHAPE_PROBLEMS],
+			['passed', 'pending', 'skipped', ...array_map(static fn(ShapeProblem $problem): string => lcfirst($problem->name), ShapeProblem::cases())],
 			self::resolutionDefinition()->{'$defs'}->shape->enum ?? null,
+		);
+		$this->assertSame(
+			array_values(array_diff(array_map(static fn(ShapeProblem $problem): string => lcfirst($problem->name), ShapeProblem::cases()), ['incomplete'])),
+			Vocabulary::SHAPE_PROBLEMS,
 		);
 	}
 

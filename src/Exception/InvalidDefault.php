@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Exception;
 
 use Meraki\Schema\Exception;
+use Meraki\Schema\Field\Part;
 use InvalidArgumentException;
 use Throwable;
 
@@ -31,6 +32,26 @@ final class InvalidDefault extends InvalidArgumentException implements Exception
 			sprintf('The default for "%s" is not a value it can hold. %s', $field, $why->getMessage()),
 			previous: $why,
 		);
+	}
+
+	/**
+	 * The default is half a value: a currency with no amount, a card with no number. A request
+	 * would report it incomplete, so as a default it would fail every form left alone.
+	 *
+	 * The parts are named as a record names them, because that is what the author has to add.
+	 *
+	 * @param non-empty-list<Part> $missing
+	 */
+	public static function isNotAWholeValue(string $field, array $missing): self
+	{
+		$names = array_map(static fn(Part $part): string => sprintf('"%s"', (string) $part->value), $missing);
+
+		return new self(sprintf(
+			'The default for "%s" is not a whole value: it has no %s. Give it every part it cannot '
+				. 'be without, or leave the default out.',
+			$field,
+			implode(' or ', $names),
+		));
 	}
 
 	/**

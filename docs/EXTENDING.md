@@ -184,9 +184,10 @@ those properties. `Api\SealedFieldTest` checks this for every field, including y
 to the sweep.
 
 **2. Your value's constructor enforces its own invariant.** It takes what the *field* accepts —
-a string for a string-shaped field, a record for one with named parts — checks it, canonicalises
-where a standard says two spellings are one thing, and raises `Field\MalformedValue` for
-anything that is not one of these at all.
+a string for a string-shaped field, the parts themselves for one with named parts — checks it,
+canonicalises where a standard says two spellings are one thing, and raises
+`Field\MalformedValue` for anything that is not one of these at all. A record is read by the
+value's input, below, which hands the constructor typed parts.
 
 That is not ceremony. An invariant your `equals()` relies on has to be enforced where the value
 is built, or a value constructed directly compares unequal to the same thing a field parsed.
@@ -284,6 +285,8 @@ Two optional interfaces:
   an order. If it does, name a class implementing [`Field\OrderedPart`](../src/Field/OrderedPart.php)
   and hand that type from `parts()`: a rule reads its expectation into it, so `isAtLeast()` of
   the part compares like with like, and refuses an expectation it could never hold.
+- [`Field\Input`](../src/Field/Input.php) — beside a value with an essential part, for the
+  record it is read from. See [half a value](#a-value-that-can-arrive-half-there).
 - [`Field\HasPartPresence`](../src/Field/HasPartPresence.php) — on the *field*, if its author
   may make some parts required, optional or ignored. Hold what they said in a
   [`Field\PartPresence`](../src/Field/PartPresence.php) property named `partPresence` and answer
@@ -292,6 +295,49 @@ Two optional interfaces:
 - [`Field\KeyedMap`](../src/Field/KeyedMap.php) — on a configuration value that is an object
   holding entries by name. A rule changing one entry then changes only that entry, as it does for
   an array keyed by name.
+
+### A value that can arrive half there
+
+A value with an essential part is not that value without it: money with no amount is not money.
+So the value's constructor takes the essential parts as non-nullable arguments, and a record
+somebody submitted is read by an input beside it, which implements
+[`Field\Input`](../src/Field/Input.php):
+
+- `from(object $record)` reads each part. A part that was sent and cannot be read raises
+  `MalformedValue`, as a value would, and the shape is `unreadable`. A part that was not sent, or
+  was sent as `null`, is held as `null`.
+- `$missingParts` lists the essential parts that are `null`, in the order the enum declares them.
+- `$violations` holds one `Field\Violation` per missing part, naming that part's `*Required` case
+  of your `Check` enum. A language pack words it like any check.
+- `$value` is your value once nothing is missing, and `null` until then.
+- `of(Value $value)` wraps a whole value, so a field handed one reads it the same way.
+
+The input implements `HasParts` too, so a rule about one part reads it from half a value.
+
+`parse()` then returns the input rather than the value:
+
+```php
+protected function parse(mixed $value): Isbn\Input
+{
+    if ($value instanceof Isbn\Value) {
+        return Isbn\Input::of($value);
+    }
+
+    if (!is_object($value)) {
+        throw MalformedValue::of(Isbn\Value::class, 'an ISBN is submitted as a record of its parts');
+    }
+
+    return Isbn\Input::from($value);
+}
+```
+
+The lifecycle does the rest. An input missing a part makes the shape `incomplete`, naming the
+parts, and no constraint runs. A complete one hands `$value` to the constraints. A default or a
+prefill that is half a value is refused, and so is a rule expecting one.
+
+Leave the input out when a missing part should be unreadable instead. `File` has none: its parts
+are one upload's metadata, filled in by whatever received the upload, so a part missing there
+means the port went wrong, not that somebody left a box empty.
 
 ## Wiring it in
 

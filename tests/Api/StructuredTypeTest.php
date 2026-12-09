@@ -287,17 +287,16 @@ final class StructuredTypeTest extends TestCase
 			'postal_code' => '4700',
 		]);
 
-		// Reported, not refused. Leaving it out used to make the whole address unreadable, on
-		// the reasoning that a country gives the rest its meaning — which is true, and is just
-		// as true of the currency on `Money`, which has always named the part instead. The
-		// case that settles it is a field allowing several countries, where the country is a
-		// box somebody fills in rather than one the port supplies.
-		$this->assertTrue($resolved->shape->passed());
-		$this->assertTrue($resolved->forConstraint('countryRequired')->failed());
-		$this->assertSame(Field\Address\Part::Country, $resolved->forConstraint('countryRequired')->part);
+		// Reported, not refused — and reported as what it is: half an address. Leaving the country
+		// out used to make the whole address unreadable, on the reasoning that a country gives
+		// the rest its meaning, which is true. But nothing about the rest was *wrong*, so the
+		// shape is incomplete and names the part, the same way `Money` names a missing currency.
+		$this->assertTrue($resolved->shape->wasIncomplete());
+		$this->assertSame([Field\Address\Part::Country], $resolved->shape->missingParts);
+		$this->assertSame(['countryRequired'], array_map(static fn(Field\Violation $v): string => $v->name, $resolved->violations));
+		$this->assertSame(Field\Address\Part::Country, $resolved->violations[0]->part);
 
-		// Everything read from a country's own format has nothing to read, so it skips rather
-		// than guessing — one mistake, one message.
+		// Nothing is judged on half a value — one mistake, one message.
 		foreach (['streetRequired', 'localityRequired', 'postalCodeFormat', 'knownSubdivision'] as $name) {
 			$this->assertTrue($resolved->forConstraint($name)->skipped(), $name);
 		}

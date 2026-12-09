@@ -14,8 +14,9 @@ use Meraki\Schema\Field;
  *
  * It answers about verdicts, not about fields. A translator is never asked "what is this field
  * called" — the core has no labels, because a label is a presentation concern and belongs to
- * whatever draws the form. It is asked what to say about a shape that failed and a constraint that
- * failed, and nothing else.
+ * whatever draws the form. It is asked what to say about a shape that failed and a
+ * {@see Field\Violation} — a part that did not arrive, or a constraint that failed — and nothing
+ * else.
  *
  * ### Returning null is a real answer
  *
@@ -42,16 +43,20 @@ interface Translator
 	 * The two are deliberately one method taking a {@see Field\ShapeValidationResult}, because the
 	 * result already distinguishes them — `wasMissing()` against `wasUnreadable()` — and splitting
 	 * it here would mean adding a method the day a third kind of shape failure appears.
+	 *
+	 * Never asked about an *incomplete* shape. That one is said part by part, through
+	 * {@see self::forViolation()}, with the sentence each box already has.
 	 */
 	public function forShape(Field $field, Field\ShapeValidationResult $shape): ?string;
 
 	/**
-	 * What to say when one constraint rejected a value.
+	 * What to say about one thing wrong: a part a value arrived without, or a constraint that
+	 * rejected the value.
 	 *
-	 * The result carries everything a sentence needs without reaching back to the field: the name
-	 * that failed, the part of a structured value it concerns, and the bound that applied —
-	 * including a bound that only exists once a value names it, like a postcode pattern for one
-	 * country.
+	 * The violation carries everything a sentence needs without reaching back to the field: the
+	 * name, the part of a structured value it concerns, and the bound that applied — including a
+	 * bound that only exists once a value names it, like a postcode pattern for one country.
+	 * `amountRequired` is worded the same whichever step found it.
 	 */
-	public function forConstraint(Field $field, Field\ConstraintValidationResult $constraint): ?string;
+	public function forViolation(Field $field, Field\Violation $violation): ?string;
 }

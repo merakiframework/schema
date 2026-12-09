@@ -174,6 +174,19 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 	}
 
 	/**
+	 * Everything a form marks, in reading order: the parts an incomplete value did not arrive
+	 * with, then each constraint that failed.
+	 *
+	 * @var list<Field\Violation>
+	 */
+	public array $violations {
+		get => [
+			...$this->shape->violations,
+			...array_map(Field\Violation::from(...), $this->constraints->getFailed()->results),
+		];
+	}
+
+	/**
 	 * The constraints that failed. Shorthand for `$field->constraints->getFailed()`.
 	 */
 	public function getFailedConstraints(): Field\ConstraintResults
@@ -292,6 +305,10 @@ class ResolvedField extends AggregatedValidationResult implements FieldResult
 			'source' => $this->source->value,
 			'status' => Json\Encode::status($this->status),
 			'shape' => $this->shape,
+			// Present exactly when the shape is incomplete, so a form marks each box it names.
+			...($this->shape->wasIncomplete()
+				? ['missingParts' => array_map(static fn(Field\Part $part): string => (string) $part->value, $this->shape->missingParts)]
+				: []),
 			'constraints' => $this->constraints->results,
 			'messages' => $this->messages,
 			'alteredByRule' => $this->wasAlteredByRule(),

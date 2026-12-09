@@ -143,9 +143,23 @@ interface Field extends \JsonSerializable
 	 * redrawn. Keeping it here as well made `$value` a union of "the domain type" and "whatever
 	 * arrived", so nothing downstream could rely on its type.
 	 *
+	 * Whole, too: a value made of parts that is missing one it cannot be without is no value, and
+	 * this is `null` for it.
+	 *
 	 * @param AcceptedType|null $given
 	 */
 	public function resolvedValueFor(mixed $given): ?Field\ParsedValue;
+
+	/**
+	 * What a value made of parts read each part as, whether or not they make a value — or `null`
+	 * when there was nothing readable, and for a field whose value is one thing.
+	 *
+	 * What a rule about one part reads, so "when the billing country is AU" has an answer while
+	 * the street is still empty. See {@see Field\Input}.
+	 *
+	 * @param AcceptedType|null $given
+	 */
+	public function resolvedInputFor(mixed $given): ?Field\Input;
 
 	/**
 	 * Whether what was handed over says nothing was submitted: `null`, or a record of this field's

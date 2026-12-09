@@ -88,36 +88,68 @@ final class Vocabulary
 	}
 
 	/**
-	 * The names each kind reports its constraints under.
+	 * The names each kind reports a violation under, in the order its checks are declared.
+	 *
+	 * Read off the kind's {@see Field\Check} enum rather than the constraints it holds, because not
+	 * every check is a constraint: `amountRequired` is what an incomplete shape reports for money
+	 * with no amount, and still a sentence a pack writes.
 	 *
 	 * @return array<string, list<string>>
 	 */
 	public static function constraintsByKind(): array
 	{
 		return array_map(
-			static fn(Field $field): array => $field->constraints->names,
+			static fn(Field $field): array => array_map(
+				static fn(Field\Check $check): string => (string) $check->value,
+				self::checksOf($field),
+			),
 			self::fields(),
 		);
 	}
 
 	/**
-	 * The part each constraint concerns, for the constraints that concern one.
+	 * The part each check concerns, for the checks that concern one.
 	 *
-	 * @return array<string, array<string, string>> kind => constraint name => part
+	 * @return array<string, array<string, string>> kind => check name => part
 	 */
 	public static function partsByConstraint(): array
 	{
 		$parts = [];
 
 		foreach (self::fields() as $kind => $field) {
-			foreach ($field->constraints as $constraint) {
-				if ($constraint->part !== null) {
-					$parts[$kind][$constraint->name] = (string) $constraint->part->value;
+			foreach (self::checksOf($field) as $check) {
+				$part = $check->part();
+
+				if ($part !== null) {
+					$parts[$kind][(string) $check->value] = (string) $part->value;
 				}
 			}
 		}
 
 		return $parts;
+	}
+
+	/**
+	 * Every check a field can report: the cases of the enum beside its class, `Money\Check` for
+	 * `Money`, or — for a field with none there — the checks its constraints make.
+	 *
+	 * @return list<Field\Check>
+	 */
+	private static function checksOf(Field $field): array
+	{
+		$enum = $field::class . '\\Check';
+
+		if (enum_exists($enum) && is_a($enum, Field\Check::class, true)) {
+			return $enum::cases();
+		}
+
+		$checks = [];
+
+		foreach ($field->constraints as $constraint) {
+			$checks[] = $constraint->code;
+		}
+
+		return $checks;
 	}
 
 	/**

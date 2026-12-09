@@ -208,7 +208,11 @@ guarantees and must keep one:
 - it returns a value object, **or raises** `MalformedValue`. Never `null`
 - whatever it returns is exactly what the constraints will see
 
-**5. The shape is judged.** `AtomicField::check()` decides between five cases:
+A value made of parts returns its `Field\Input` instead: the parts as read, and the value object
+once every part it cannot be without is there. `Money\Input` is money that may not have an
+amount yet. The value object itself is never half there, so a constraint never has to ask.
+
+**5. The shape is judged.** `AtomicField::check()` decides between six cases:
 
 | | |
 | --- | --- |
@@ -216,9 +220,10 @@ guarantees and must keep one:
 | nothing arrived, field is optional | shape **skipped**, constraints skipped |
 | nothing arrived, field is required | shape **missing**, constraints skipped |
 | something arrived, `parse()` refused it | shape **unreadable**, constraints skipped |
+| something arrived without a part it cannot be without | shape **incomplete**, naming the parts; constraints skipped |
 | something arrived and parsed | shape **passes**, constraints run |
 
-Notice that constraints are *skipped* in the first four, never failed. A skipped constraint is
+Notice that constraints are *skipped* in the first five, never failed. A skipped constraint is
 not a quiet pass — it means the question was never asked.
 
 **6. Constraints run.** Each one gets the parsed value and answers `true`, `false`, or `null`.
@@ -234,11 +239,11 @@ $card->shape->passed();                            // true
 $card->forConstraint(CreditCard\Check::NameRequired)->failed();    // true — no cardholder name was sent
 ```
 
-Printing every verdict for the card above shows all three answers at once:
+Printing every verdict for the card above shows all three answers at once. The number and the
+expiry have no verdict of their own: a card without them would have been **incomplete**, and
+nothing below would have run.
 
 ```
-numberRequired       Passed
-expiryRequired       Passed
 nameRequired         Failed      ← the one real problem
 numberFormat         Passed
 numberChecksum       Passed
@@ -465,13 +470,12 @@ would have caught.
 #[Test]
 public function a_country_with_no_number_yet_names_the_missing_number(): void
 {
-    // It used to be a shape failure, which reported the whole field unreadable for the most
-    // ordinary state a phone input passes through — and named neither the problem nor the
-    // box to mark.
+    // It used to be unreadable, which reported the whole field wrong for the most ordinary
+    // state a phone input passes through — and named neither the problem nor the box to mark.
     $resolved = (new PhoneNumber(new FieldName('phone'), ['AU']))->validate((object) ['country' => 'AU']);
 
-    $this->assertShapePassed($resolved);
-    $this->assertConstraintValidationResultFailed('numberRequired', $resolved);
+    $this->assertShapeIncomplete([PhoneNumber\Part::Number], $resolved);
+    $this->assertConstraintValidationResultSkipped('allowedCountries', $resolved);
 }
 ```
 

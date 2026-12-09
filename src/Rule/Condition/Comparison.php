@@ -154,9 +154,11 @@ abstract class Comparison implements Condition, Scoped
 			return $expected;
 		}
 
-		$owner = $resolver->resolve(new ValueScope($this->scope->in));
+		// The parts as read, whether or not they make a value: a subdivision is canonicalised
+		// against the country, and the country is there before the street is.
+		$owner = $resolver->partsFor($this->scope);
 
-		$part = $owner instanceof Field\HasParts ? $owner::partType()::tryFrom($this->scope->part) : null;
+		$part = $owner === null ? null : $owner::partType()::tryFrom($this->scope->part);
 
 		if ($part === null) {
 			return $expected;
@@ -211,9 +213,13 @@ abstract class Comparison implements Condition, Scoped
 			// constraints is not this check's question: `equals('ab')` against a field with a
 			// three-character minimum is a perfectly sensible rule, because the point of the rule
 			// may well be to react to input that is going to fail.
+			//
+			// Half a value is refused with an unreadable one. The field never holds half of one —
+			// a rule about the whole value reads a whole value — so the comparison could never be
+			// true either.
 			$result = $field->validate($expectation);
 
-			if ($result instanceof FieldResult && $result->shape->wasUnreadable()) {
+			if ($result instanceof FieldResult && ($result->shape->wasUnreadable() || $result->shape->wasIncomplete())) {
 				return sprintf(
 					'The rule compares "%s" against %s, which that field cannot hold — so the '
 					. 'comparison could never be true and the rule would never fire.',

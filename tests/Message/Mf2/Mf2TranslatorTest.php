@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Meraki\Schema\Message\Mf2;
 
 use Meraki\Schema\Field;
+use Meraki\Schema\Field\Violation;
 use Meraki\Schema\FieldName;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -40,7 +41,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$this->assertSame(
 			'Use at least 10 characters.',
-			$translator->forConstraint($field, $field->validate('short')->forConstraint('minLength')),
+			$translator->forViolation($field, Violation::from($field->validate('short')->forConstraint('minLength'))),
 		);
 	}
 
@@ -57,7 +58,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$this->assertSame(
 			'Choose a passphrase of at least 12 characters.',
-			$translator->forConstraint($field, $field->validate('short')->forConstraint('minLength')),
+			$translator->forViolation($field, Violation::from($field->validate('short')->forConstraint('minLength'))),
 		);
 	}
 
@@ -73,7 +74,28 @@ final class Mf2TranslatorTest extends TestCase
 			. 'Address.postal_code.postalCodeFormat = by part',
 		);
 
-		$this->assertSame('by part', $translator->forConstraint($field, $result));
+		$this->assertSame('by part', $translator->forViolation($field, Violation::from($result)));
+	}
+
+	/**
+	 * A part that never arrived is worded the way a failed constraint is — by its check, along the
+	 * same ladder — though it is the shape that reports it. Half an amount is not an amount, so
+	 * there is no constraint to hand over; the violation is the whole of what there is to say.
+	 */
+	#[Test]
+	public function a_part_that_never_arrived_is_worded_by_its_check(): void
+	{
+		$field = new Field\Money(new FieldName('price'), ['AUD' => 2]);
+		$violation = $field->validate((object) ['currency' => 'AUD'])->violations[0];
+
+		$translator = self::translator(
+			"amountRequired = generic\n"
+			. 'Money.amount.amountRequired = Enter the {$part}.' . "\n"
+			. 'part.amount = price',
+		);
+
+		$this->assertEquals(new Violation(Field\Money\Check::AmountRequired), $violation);
+		$this->assertSame('Enter the price.', $translator->forViolation($field, $violation));
 	}
 
 	#[Test]
@@ -83,7 +105,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$this->assertNull(
 			self::translator('maxLength = x')
-				->forConstraint($field, $field->validate('short')->forConstraint('minLength')),
+				->forViolation($field, Violation::from($field->validate('short')->forConstraint('minLength'))),
 		);
 	}
 
@@ -127,7 +149,7 @@ final class Mf2TranslatorTest extends TestCase
 			. 'postalCodeFormat = That is not a valid {$part}.',
 		);
 
-		$this->assertSame('That is not a valid postcode.', $translator->forConstraint($field, $result));
+		$this->assertSame('That is not a valid postcode.', $translator->forViolation($field, Violation::from($result)));
 	}
 
 	#[Test]
@@ -163,7 +185,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$this->assertSame(
 			'Start with https, http or ftp.',
-			$translator->forConstraint($field, $field->validate('gopher://x')->forConstraint('allowedSchemes')),
+			$translator->forViolation($field, Violation::from($field->validate('gopher://x')->forConstraint('allowedSchemes'))),
 		);
 	}
 
@@ -179,7 +201,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$this->assertSame(
 			'Start with https or http.',
-			$translator->forConstraint($field, $field->validate('gopher://x')->forConstraint('allowedSchemes')),
+			$translator->forViolation($field, Violation::from($field->validate('gopher://x')->forConstraint('allowedSchemes'))),
 		);
 	}
 
@@ -191,7 +213,7 @@ final class Mf2TranslatorTest extends TestCase
 
 		$this->assertSame(
 			'Answer yes.',
-			$translator->forConstraint($field, $field->validate(false)->forConstraint('accepted')),
+			$translator->forViolation($field, Violation::from($field->validate(false)->forConstraint('accepted'))),
 		);
 	}
 
@@ -204,7 +226,7 @@ final class Mf2TranslatorTest extends TestCase
 		$result = $field->validate(self::rockhampton(area: 'ZZ'))->forConstraint('knownSubdivision');
 		$translator = self::translator('knownSubdivision = Not recognised.{$bound}');
 
-		$this->assertSame('Not recognised.', $translator->forConstraint($field, $result));
+		$this->assertSame('Not recognised.', $translator->forViolation($field, Violation::from($result)));
 	}
 
 	#[Test]
@@ -215,7 +237,7 @@ final class Mf2TranslatorTest extends TestCase
 		$this->expectException(BadMessage::class);
 
 		self::translator('minLength = At least {$minimum}.')
-			->forConstraint($field, $field->validate('short')->forConstraint('minLength'));
+			->forViolation($field, Violation::from($field->validate('short')->forConstraint('minLength')));
 	}
 
 	private static function rockhampton(string $postcode = '4700', ?string $area = null): object

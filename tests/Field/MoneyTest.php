@@ -92,28 +92,32 @@ final class MoneyTest extends FieldTestCase
 	 *
 	 * `{currency: 'AUD'}` used to be refused outright, so a currency chosen with no amount
 	 * typed yet reported "this is not readable money" — which names neither the problem nor the
-	 * input a form should mark. It is a readable, incomplete amount now, and the part says so.
+	 * input a form should mark. Then it passed the shape and failed `amountRequired`, which let
+	 * the field's constraints be asked of half an amount. It is incomplete now: readable, short
+	 * of a part, and nothing is judged until the part is there.
 	 *
 	 * @param array<string, mixed> $given
 	 */
 	#[Test]
 	#[DataProvider('halfFilledMoney')]
-	public function a_missing_half_is_reported_against_that_half(array $given, string $expected): void
+	public function a_missing_half_is_reported_against_that_half(array $given, Money\Part $missing, Money\Check $expected): void
 	{
 		$result = $this->createField()->validate((object) $given);
 
-		$this->assertShapePassed($result);
-		$this->assertConstraintValidationResultFailed($expected, $result);
+		$this->assertShapeIncomplete([$missing], $result);
+		$this->assertSame([$expected], array_map(static fn(Violation $v): Check => $v->code, $result->violations));
+		$this->assertSame($missing, $result->violations[0]->part);
+		$this->assertConstraintValidationResultSkipped('allowedCurrencies', $result);
 	}
 
-	/** @return array<string, array{array<string, mixed>, string}> */
+	/** @return array<string, array{array<string, mixed>, Money\Part, Money\Check}> */
 	public static function halfFilledMoney(): array
 	{
 		return [
-			'no amount' => [['currency' => 'AUD'], 'amountRequired'],
-			'a null amount' => [['currency' => 'AUD', 'amount' => null], 'amountRequired'],
-			'no currency' => [['amount' => '12.50'], 'currencyRequired'],
-			'a null currency' => [['currency' => null, 'amount' => '12.50'], 'currencyRequired'],
+			'no amount' => [['currency' => 'AUD'], Money\Part::Amount, Money\Check::AmountRequired],
+			'a null amount' => [['currency' => 'AUD', 'amount' => null], Money\Part::Amount, Money\Check::AmountRequired],
+			'no currency' => [['amount' => '12.50'], Money\Part::Currency, Money\Check::CurrencyRequired],
+			'a null currency' => [['currency' => null, 'amount' => '12.50'], Money\Part::Currency, Money\Check::CurrencyRequired],
 		];
 	}
 
@@ -121,8 +125,6 @@ final class MoneyTest extends FieldTestCase
 	public function each_constraint_names_the_half_it_is_about(): void
 	{
 		$expected = [
-			'currencyRequired' => Money\Part::Currency,
-			'amountRequired' => Money\Part::Amount,
 			'allowedCurrencies' => Money\Part::Currency,
 			'minAmount' => Money\Part::Amount,
 			'maxAmount' => Money\Part::Amount,

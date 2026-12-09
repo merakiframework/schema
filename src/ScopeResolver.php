@@ -44,7 +44,7 @@ final class ScopeResolver
 		$field = $this->fieldIn($scope->in);
 
 		return match (true) {
-			$scope instanceof PartScope => $this->partOf($field, $this->valueIn($scope->in, $field), $scope->part),
+			$scope instanceof PartScope => $this->partOf($field, $this->partsIn($scope->in, $field), $scope->part),
 			$scope instanceof ValueScope => $this->valueIn($scope->in, $field),
 			$scope instanceof PropertyScope => $this->propertyOf($field, $scope->property),
 			default => $field,
@@ -69,6 +69,25 @@ final class ScopeResolver
 		} catch (InvalidScope | UnknownField) {
 			return null;
 		}
+	}
+
+	/**
+	 * What a part scope reads its part from, or null when there is nothing to read.
+	 *
+	 * The field's {@see Field\Input} — each part as it was read, whether or not they make a value —
+	 * so a rule about the country holds on an address whose street is still empty. A value read
+	 * whole, like a file, is its own parts.
+	 *
+	 * Public because a comparison needs the same thing a part is read from to canonicalise what
+	 * the rule was written with: an address stores `AU-QLD` for `QLD`, and only the thing holding
+	 * the country can say so. Null for a column, which is a part of every row rather than of one
+	 * thing.
+	 *
+	 * @throws InvalidScope if the scope reaches into a template without naming a row
+	 */
+	public function partsFor(PartScope $scope): ?Field\HasParts
+	{
+		return $scope->in instanceof Scope\Column ? null : $this->partsIn($scope->in, $this->fieldIn($scope->in));
 	}
 
 	/**
@@ -125,6 +144,45 @@ final class ScopeResolver
 			$in instanceof Scope\Template => throw InvalidScope::aTemplateValueNeedsARow((string) $in->field, (string) $in->addresses()),
 			default => $this->valueOf($field),
 		};
+	}
+
+	/**
+	 * What holds the parts of the value a locator is about: its input, or a value read whole.
+	 *
+	 * @throws InvalidScope if a template value is asked for outside a row
+	 */
+	private function partsIn(Scope\Locator $in, Field $field): ?Field\HasParts
+	{
+		if ($in instanceof Scope\Template) {
+			throw InvalidScope::aTemplateValueNeedsARow((string) $in->field, (string) $in->addresses());
+		}
+
+		$given = $in instanceof Scope\Row ? $this->givenInRow($in) : ($this->given[(string) $field->name] ?? null);
+		$read = $field->resolvedInputFor($given) ?? $field->resolvedValueFor($given);
+
+		return $read instanceof Field\HasParts ? $read : null;
+	}
+
+	/**
+	 * What one row was given for one template field — as submitted, or as the collection's default
+	 * holds it — or null when the row is not there.
+	 *
+	 * The row's *given* rather than what the collection parsed it to, because a part is read from
+	 * an input and the collection keeps only whole values: a row's money with no amount yet still
+	 * has a currency to ask about.
+	 */
+	private function givenInRow(Scope\Row $in): mixed
+	{
+		if (!($this->rowsOf($in->field)?->has($in->row) ?? false)) {
+			return null;
+		}
+
+		$rows = $this->given[(string) $in->field] ?? $this->fields->getByName($in->field)->defaultValue;
+		$row = is_array($rows) ? ($rows[$in->row] ?? null) : null;
+
+		// From outside the object, so only its public properties: a row is a record, and that is
+		// how every record is read — see Field\Definition::recordIn().
+		return is_object($row) ? (get_object_vars($row)[(string) $in->addresses()] ?? null) : null;
 	}
 
 	/**
@@ -189,7 +247,7 @@ final class ScopeResolver
 	}
 
 	/**
-	 * One named part of what the field was given.
+	 * One named part of what the field was given, read from its input.
 	 *
 	 * The part *name* is checked against the value class rather than against a value, so a
 	 * mistyped part fails where the rule is written instead of resolving to `null` on every
@@ -199,7 +257,7 @@ final class ScopeResolver
 	 *
 	 * @throws InvalidScope if the field's value has no parts, or not that one
 	 */
-	private function partOf(Field $field, mixed $value, string $part): mixed
+	private function partOf(Field $field, ?Field\HasParts $value, string $part): mixed
 	{
 		$parts = Field\ValueClass::partNamesOf($field);
 
@@ -215,7 +273,7 @@ final class ScopeResolver
 		// Nothing was submitted, so every part of it is absent. Not an error: a rule asking
 		// "is the shipping country the billing country" on a request that gave neither is
 		// answerable, and the answer is that they are both nothing.
-		return $value instanceof Field\HasParts ? ($value->parts()[$part] ?? null) : null;
+		return $value?->parts()[$part] ?? null;
 	}
 
 	/**

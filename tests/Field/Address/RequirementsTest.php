@@ -491,15 +491,15 @@ final class RequirementsTest extends TestCase
 				++$checked;
 
 				try {
-					$address = new Value((object) [
+					$address = Input::from((object) [
 						'street' => ['1 Main St'],
 						'locality' => 'Somewhere',
 						'subdivision' => $code,
 						'country' => $country,
-					]);
+					])->value;
 
-					if ($address->subdivision !== $code) {
-						$rejected[] = "{$code} became {$address->subdivision}";
+					if ($address?->subdivision !== $code) {
+						$rejected[] = "{$code} became " . ($address?->subdivision ?? 'nothing');
 					}
 				} catch (\Throwable $e) {
 					$rejected[] = "{$code}: " . $e->getMessage();

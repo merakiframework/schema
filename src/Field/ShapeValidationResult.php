@@ -29,17 +29,40 @@ use Meraki\Schema\ValidationStatus;
  * ### Failing says which way it failed
  *
  * A failure carries a {@see ShapeProblem}: `Missing` when nothing was submitted for a field that
- * required something, `Unreadable` when something arrived that could not be read, `Oversized` or
+ * required something, `Unreadable` when something arrived that could not be read, `Incomplete`
+ * when a value made of parts arrived without one it cannot be without, `Oversized` or
  * `Interrupted` when the port that read the request says something was sent and never arrived
  * whole ({@see Unreceived}). These need different sentences, and the only way to tell the first
  * two apart used to be inspecting `$given` at the call site.
+ *
+ * An incomplete shape also names the parts that did not arrive, and carries one
+ * {@see Violation} for each: the `…Required` check a form shows beside the box.
  */
 final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 {
+	/**
+	 * @param list<Part> $missingParts
+	 * @param list<Violation> $violations
+	 */
 	private function __construct(
 		public readonly ValidationStatus $status,
 		/** Why it failed, or `null` when it did not. */
 		public readonly ?ShapeProblem $problem = null,
+		/**
+		 * The parts a value cannot be without that did not arrive, in the order the value declares
+		 * them. Empty unless the shape is {@see ShapeProblem::Incomplete}.
+		 *
+		 * @var list<Part>
+		 */
+		public readonly array $missingParts = [],
+		/**
+		 * One `…Required` check for each of {@see self::$missingParts}, in the same order: what a
+		 * form says beside each box. Empty unless the shape is incomplete — a value missing or
+		 * unreadable as a whole is one problem, and {@see self::$problem} says it.
+		 *
+		 * @var list<Violation>
+		 */
+		public readonly array $violations = [],
 	) {
 	}
 
@@ -59,6 +82,17 @@ final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 	public static function unreadable(): self
 	{
 		return new self(ValidationStatus::Failed, ShapeProblem::Unreadable);
+	}
+
+	/**
+	 * A value made of parts arrived without a part it cannot be without.
+	 *
+	 * Read off the input, which names the parts and the check reporting each one, so the two
+	 * cannot disagree.
+	 */
+	public static function incomplete(Input $input): self
+	{
+		return new self(ValidationStatus::Failed, ShapeProblem::Incomplete, $input->missingParts, $input->violations);
 	}
 
 	/** Something was sent and never arrived whole, as the port that read the request says. */
@@ -81,17 +115,18 @@ final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 
 	/**
 	 * One word for the verdict and, when it failed, which way: `passed`, `pending`, `skipped`,
-	 * `missing`, `unreadable`, `oversized` or `interrupted`.
+	 * `missing`, `unreadable`, `incomplete`, `oversized` or `interrupted`.
 	 *
 	 * The failures are written as themselves rather than as `failed` because a UI needs them apart
 	 * more than it needs the word "failed" — "this is required" and "that is not a date" are
-	 * different sentences. A failure always says which, so seven words cover every case.
+	 * different sentences. A failure always says which, so eight words cover every case.
 	 */
 	public function jsonSerialize(): string
 	{
 		return match ($this->problem) {
 			ShapeProblem::Missing => 'missing',
 			ShapeProblem::Unreadable => 'unreadable',
+			ShapeProblem::Incomplete => 'incomplete',
 			ShapeProblem::Oversized => 'oversized',
 			ShapeProblem::Interrupted => 'interrupted',
 			null => Json\Encode::status($this->status),
@@ -128,5 +163,11 @@ final class ShapeValidationResult implements ValidationResult, \JsonSerializable
 	public function wasUnreadable(): bool
 	{
 		return $this->problem === ShapeProblem::Unreadable;
+	}
+
+	/** Whether a value made of parts arrived without a part it cannot be without. */
+	public function wasIncomplete(): bool
+	{
+		return $this->problem === ShapeProblem::Incomplete;
 	}
 }

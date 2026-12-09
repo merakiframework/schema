@@ -191,6 +191,23 @@ abstract class FieldTestCase extends TestCase
 		$this->assertShapeProblemIs(ShapeProblem::Unreadable, $result);
 	}
 
+	/**
+	 * Failed because what arrived was half a value: readable, and without a part the value cannot
+	 * be without. Asserts which parts, in the order the value reports them.
+	 *
+	 * @param list<\Meraki\Schema\Field\Part> $missing
+	 */
+	public function assertShapeIncomplete(array $missing, AggregatedValidationResult $result): void
+	{
+		$this->assertShapeProblemIs(ShapeProblem::Incomplete, $result);
+
+		foreach ($result as $inner) {
+			if ($inner instanceof ShapeValidationResult) {
+				$this->assertSame($missing, $inner->missingParts);
+			}
+		}
+	}
+
 	public function assertShapeProblemIs(ShapeProblem $expected, AggregatedValidationResult $result): void
 	{
 		foreach ($result as $inner) {

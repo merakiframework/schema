@@ -12,16 +12,17 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The record an address is, and the things it refuses to be built out of.
+ * The record an address is read from, and the things it refuses to be built out of.
  *
  * Refusing is not the same as failing a constraint. A constraint judges an address that could
  * be read; these are the cases where there is nothing to judge — a part that was sent but holds
- * nothing, a country that names no country, a subdivision that a country requires and does not
- * have. Everything downstream of the country is selected *by* the country, so without a usable
- * one nothing else is decidable.
+ * nothing, a country that names no country. Everything downstream of the country is selected
+ * *by* the country, so an address with no country is not one yet: {@see Input} holds what was
+ * sent and names the country as missing.
  */
 #[Group('field')]
 #[CoversClass(Value::class)]
+#[CoversClass(Input::class)]
 final class ValueTest extends TestCase
 {
 	/** @param array<string, mixed> $overrides */
@@ -35,7 +36,13 @@ final class ValueTest extends TestCase
 			'country' => 'AU',
 		], array_flip($without));
 
-		return new Value((object) array_merge($parts, $overrides));
+		return self::read((object) array_merge($parts, $overrides));
+	}
+
+	/** The address a submitted record makes, which it does only once it has a country. */
+	private static function read(object $record): Value
+	{
+		return Input::from($record)->value ?? throw new \LogicException('The record has no country, so it is not an address yet.');
 	}
 
 	// ── the parts ──────────────────────────────────────────────────────────────────────────
@@ -290,18 +297,31 @@ final class ValueTest extends TestCase
 	#[Test]
 	public function an_address_with_no_country_keeps_its_other_parts(): void
 	{
-		// Refused until this release, on the reasoning that a country gives the rest of an
-		// address its meaning. It does — and so does the currency on `Money`, which reports
-		// `currencyRequired` and skips what it cannot judge. The field names the part now.
-		$address = self::address([], 'country');
+		// Refused once, on the reasoning that a country gives the rest of an address its
+		// meaning. It does — and so does the currency on `Money`. So it is half an address: the
+		// input keeps what was sent, names the country as missing, and makes no value until
+		// there is one.
+		$input = Input::from((object) ['street' => ['7 Cunningham St'], 'locality' => 'Emerald', 'postal_code' => '4720']);
 
-		$this->assertNull($address->countryCode);
-		$this->assertSame('Emerald', $address->locality);
+		$this->assertNull($input->value);
+		$this->assertNull($input->countryCode);
+		$this->assertSame('Emerald', $input->locality);
+		$this->assertSame([Part::Country], $input->missingParts);
 
 		// A country that *was* given and is not one is still unreadable.
 		$this->expectException(MalformedValue::class);
 
 		self::address(['country' => 'Zorbia']);
+	}
+
+	#[Test]
+	public function an_address_cannot_be_written_without_a_country(): void
+	{
+		// The country is the first thing an address is built from, so leaving it out is not a
+		// thing code can write — and a blank one is refused like any part that holds nothing.
+		$this->expectException(MalformedValue::class);
+
+		Value::of('  ', locality: 'Emerald');
 	}
 
 	// ── the subdivision ────────────────────────────────────────────────────────────────────
@@ -349,7 +369,7 @@ final class ValueTest extends TestCase
 		string $name,
 		string $expected,
 	): void {
-		$address = new Value((object) [
+		$address = self::read((object) [
 			'street' => ['1 Main St'],
 			'locality' => 'Somewhere',
 			'subdivision' => $name,
@@ -383,7 +403,7 @@ final class ValueTest extends TestCase
 		string $submitted,
 		string $expected,
 	): void {
-		$address = new Value((object) [
+		$address = self::read((object) [
 			'street' => ['1 Main St'],
 			'locality' => 'Somewhere',
 			'subdivision' => $submitted,
@@ -402,7 +422,7 @@ final class ValueTest extends TestCase
 		// through here.
 		$area = Value::of(locality: 'Emerald', subdivision: 'QLD', postalCode: '4720', country: 'AU');
 
-		$reloaded = new Value((object) $area->toArray());
+		$reloaded = self::read((object) $area->toArray());
 
 		$this->assertSame([], $reloaded->street);
 		$this->assertTrue($area->equals($reloaded));
@@ -413,7 +433,7 @@ final class ValueTest extends TestCase
 	{
 		$original = self::address(['street' => ['Level 3', '7 Cunningham St']]);
 
-		$reloaded = new Value(json_decode((string) json_encode($original->toArray()), false));
+		$reloaded = self::read(json_decode((string) json_encode($original->toArray()), false));
 
 		$this->assertTrue($original->equals($reloaded));
 	}
@@ -443,7 +463,7 @@ final class ValueTest extends TestCase
 		// Ireland uses a county and does not require one, and no Irish subdivision carries its
 		// own postcode pattern — so nothing downstream is undecidable and the bad value should
 		// be reported by a constraint rather than swallowing the whole address.
-		$address = new Value((object) [
+		$address = self::read((object) [
 			'street' => ['1 Main St'],
 			'locality' => 'Carlow',
 			'subdivision' => 'Banana',
@@ -456,7 +476,7 @@ final class ValueTest extends TestCase
 	#[Test]
 	public function a_resolvable_subdivision_is_canonicalised_where_the_country_does_not_require_one(): void
 	{
-		$address = new Value((object) [
+		$address = self::read((object) [
 			'street' => ['1 Main St'],
 			'locality' => 'Carlow',
 			'subdivision' => 'CW',
@@ -471,7 +491,7 @@ final class ValueTest extends TestCase
 	{
 		// Great Britain's format has no subdivision at all, so there is no list to canonicalise
 		// against. The field ignores it there and throws it away; the value just carries it.
-		$address = new Value((object) [
+		$address = self::read((object) [
 			'street' => ['1 Main St'],
 			'locality' => 'London',
 			'subdivision' => 'Greater London',

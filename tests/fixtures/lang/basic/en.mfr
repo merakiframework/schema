@@ -21,6 +21,7 @@ minLength = Use at least {$bound} characters.
 maxLength = Use no more than {$bound} characters.
 postalCodeFormat = That is not a valid {$part} for the country you chose.
 allowedCurrencies = Choose one of these currencies: {$bound}.
+amountRequired = Enter an amount.
 allowedCountries = Choose one of these countries: {$bound}.
 accepted = You have to accept this to continue.
 

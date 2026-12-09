@@ -123,25 +123,26 @@ final class CreditCardTest extends FieldTestCase
 	public function an_empty_card_cannot_be_built_at_all(): void
 	{
 		// Stronger than it used to be. This asserted that an empty Value read the same way as an
-		// empty submission; now there is no empty Value to read, because the invariant moved into
-		// the constructor. Both routes still agree — an empty submission is no card, and neither
-		// is an empty Value.
+		// empty submission; now there is no empty Value to read, because a card's number and
+		// expiry are what its constructor takes. Both routes still agree — an empty submission is
+		// no card, and a number that holds nothing is not one either.
 		$this->assertShapeFailed($this->createField()->validate((object) []));
 
 		$this->expectException(MalformedValue::class);
 
-		Value::of();
+		Value::of('  ', '2027-01');
 	}
 
 	#[Test]
-	public function a_partly_filled_card_is_still_a_card(): void
+	public function a_partly_filled_card_is_half_a_card(): void
 	{
-		// Which is where the per-part constraints earn their keep: something was entered, so the
-		// report says which halves are missing rather than rejecting the lot.
+		// Something was entered, so the report says which part is missing rather than rejecting
+		// the lot — and says it on the shape, because half a card is not a card any constraint
+		// could judge.
 		$result = $this->createField()->validate((object) self::card(without: 'expiry'));
 
-		$this->assertShapePassed($result);
-		$this->assertConstraintValidationResultFailed('expiryRequired', $result);
+		$this->assertShapeIncomplete([CreditCard\Part::Expiry], $result);
+		$this->assertConstraintValidationResultSkipped('numberFormat', $result);
 	}
 
 	#[Test]
@@ -156,25 +157,26 @@ final class CreditCardTest extends FieldTestCase
 	public function a_card_knows_whether_it_holds_the_three(): void
 	{
 		$this->assertTrue($this->createField()->resolve((object) self::card())->value->isComplete());
-		$this->assertFalse((new Value((object) self::card(without: 'name')))->isComplete());
-		$this->assertFalse(Value::of(number: '4242424242424242')->isComplete());
+		$this->assertFalse(Value::of('4242424242424242', '2027-01')->isComplete());
 		// The security code is the one part a card can do without.
-		$this->assertTrue((new Value((object) self::card()))->isComplete());
-		$this->assertTrue((new Value((object) self::card(['security_code' => '123'])))->isComplete());
+		$this->assertTrue(Value::of('4242424242424242', '2027-01', 'J Bloggs')->isComplete());
+		$this->assertTrue(Value::of('4242424242424242', '2027-01', 'J Bloggs', '123')->isComplete());
 	}
 
 	// ── the two parts a card cannot do without ──────────────────────────────────────────
 
 	#[Test]
 	#[DataProvider('requiredParts')]
-	public function a_missing_required_part_is_reported_against_that_part(string $missing, string $constraint): void
+	public function a_missing_required_part_is_reported_against_that_part(string $missing, string $check): void
 	{
-		// Reported here rather than as a shape failure so a form can mark the field that is
-		// actually missing — "that is not a card" could not say which.
-		$failed = $this->createField()->validate((object) self::card(without: $missing))->forConstraint($constraint);
+		// Named on the shape, so a form can mark the box that is actually missing — "that is not
+		// a card" could not say which — and no constraint is asked of half a card.
+		$result = $this->createField()->validate((object) self::card(without: $missing));
 
-		$this->assertTrue($failed->failed(), $constraint);
-		$this->assertSame($missing, $failed->part?->value);
+		$this->assertShapeIncomplete([CreditCard\Part::from($missing)], $result);
+		$this->assertSame([$check], array_map(static fn(Violation $v): string => $v->name, $result->violations));
+		$this->assertSame($missing, $result->violations[0]->part?->value);
+		$this->assertNull($result->forConstraint($check));
 	}
 
 	/** @return array<string, array{string, string}> */
@@ -444,7 +446,7 @@ final class CreditCardTest extends FieldTestCase
 
 		$this->assertSame('4242424242424242', $value->number);
 		$this->assertSame('4242', $value->lastFourDigits());
-		$this->assertNull(Value::of(name: 'Kim Nguyen')->lastFourDigits());
+		$this->assertNull(Value::of('424', '2027-01')->lastFourDigits());
 	}
 
 	#[Test]

@@ -295,72 +295,96 @@ a fact about a *definition* — the same data passes or fails identically in eve
 Everything else is unchanged: no provider, an unsupported tag, or no tag at all still leaves
 every verdict exactly as it was and every message set empty.
 
-### A required part that was not sent names itself
+### Half a value is incomplete
 
-Every record-shaped field now answers the same three questions the same way. A **required** part
-that is absent, or present and `null`, fails that part's own `*Required` constraint and carries
-the part on the verdict, so a form can mark the box. A part that was *sent* and holds nothing is
-a shape failure — `''` was a decision somebody made, and reading it as absence would let
-whitespace satisfy a requiredness check.
-
-`Address` already behaved this way. `Money`, `CreditCard` and `PhoneNumber` collapsed all three
-cases into "unreadable", which is why a port could not tell "you left the amount out" from "the
-amount is gibberish", and could not mark anything, since no part was named.
-
-| Field | New constraints |
-| --- | --- |
-| `Money` | `currencyRequired`, `amountRequired` |
-| `CreditCard` | `numberRequired`, `expiryRequired`, and `nameRequired` and `securityCodeRequired` for a part the author made required |
-| `PhoneNumber` | `numberRequired` |
-
-**`CreditCard::expiryFormat` is gone.** An expiry that was given and cannot be read is now a
-shape failure, the same way a bad amount already was on `Money`, so the constraint had nothing
-left to say that `expiryRequired` does not. A message pack with wording for `expiryFormat` keeps
-working — an unused key is not an error — but nothing will read it.
-
-**`PhoneNumber` has no `countryRequired`,** and that is deliberate rather than an oversight.
-libphonenumber cannot parse a number without a region, and `0411 222 333` is a different number
-in a different country, so a phone number with no country is refused exactly as an address with
-no country is. The number is the half that reports.
-
-**`File` is unchanged.** Its `name`, `type` and `size` are one upload's metadata rather than
-three inputs a form renders — no page has a "file type" box to mark — so `*Required` constraints
-there would have added three names nothing can act on.
-
-### A missing country names the country box
-
-`Address` and `PhoneNumber` both refused a value with no country: the whole field came back
-unreadable, so a form got *"That is not a valid address"* for somebody who had not reached the
-country dropdown yet. Both now report `countryRequired` against the `country` part, exactly as
-`Money` has always reported `currencyRequired`.
+A value made of parts is either whole or not there yet. Money with no amount, a card with no
+number, a phone number or an address with no country used to pass the shape and fail a
+`*Required` constraint. The field's other constraints were then asked about half a value, and
+anything reading `$result->value` had to check whether it had an amount. Now the shape is
+`incomplete` and names the missing parts. Nothing else is judged until they arrive.
 
 ```php
-$schema->validate((object) ['billing' => (object) [
-    'street' => ['1 Queen St'], 'locality' => 'Brisbane', 'subdivision' => 'QLD', 'postal_code' => '4000',
-]]);
+$price = $schema->validate((object) ['price' => (object) ['currency' => 'AUD']])->forField('price');
 
-// before — shape unreadable, no part named: "That is not a valid address."
-// now    — countryRequired fails on part `country`:  "Choose a country."
+$price->shape->problem;       // ShapeProblem::Incomplete
+$price->shape->missingParts;  // [Money\Part::Amount]
+$price->violations;           // [Violation(Money\Check::AmountRequired)], worded "Enter an amount."
+$price->value;                // null
 ```
 
-The reasoning that put it there was that a country gives the rest of an address its meaning, so
-there is nothing to report against. That is true, and it is just as true of the currency on
-`Money` — which names the part and *skips* what it cannot judge. Everything read from a
-country's own published format now skips when there is no country, so one mistake earns one
-message.
+| Field | Parts it cannot be without |
+| --- | --- |
+| `Money` | `currency`, `amount` |
+| `CreditCard` | `number`, `expiry` |
+| `PhoneNumber` | `number`, `country` |
+| `Address` | `country` |
 
-**It only shows on a field that allows several countries.** With one allowed country a port
-supplies it and nobody sees the box, which is why this survived two alphas.
+Before 2.0 these fields reported a missing part as unreadable, without naming it. A form could not
+tell "you left the amount out" from "the amount is gibberish", and could not mark anything.
 
-Two things did **not** change. A country that was *given* and is not a country —
-`'Zorbia'` — is still unreadable, because that is an answer nothing can use rather than a box
-left empty. And a bare string for a phone number is still a shape failure, because a string
-never described a pair.
+**The required checks for these parts are not constraints any more.** `amountRequired`,
+`currencyRequired`, `numberRequired`, `expiryRequired` and `countryRequired` keep their names
+and their `Check` cases. They are now reported among the shape's violations, so
+`forConstraint('amountRequired')` returns `null`. Read `$result->violations` instead: the shape's
+violations first, then each failed constraint, each one a `Field\Violation` with `code`, `name`,
+`part` and `bound`. A part the author made required, such as an address's locality or a card's
+name, still fails its own constraint, because the value is whole without it.
 
-`PhoneNumber` gains one more wrinkle worth knowing: with a number but no country,
-`numberRequired` is **skipped** rather than failed. libphonenumber cannot read the number
-without a region, so it is unread — but telling somebody to enter a number they just entered is
-the wrong message. `countryRequired` reports the thing that is actually blocking it.
+| | Is |
+| --- | --- |
+| A missing part the value cannot be without, optional field or not | `incomplete`, naming the part. Something was sent. |
+| A part sent and holding nothing, `''` | `unreadable`, as before. `''` was a decision somebody made. |
+| A part sent that cannot be read, `'Zorbia'` for a country | `unreadable`, as before, even if another part is missing too |
+| A phone number with no country | `incomplete`, naming only the country. The number is read once there is a country to read it in. |
+| A record with nothing in it | missing, or skipped when optional, as before |
+
+**A default or a prefill must be a whole value.** A default with a part missing is refused
+where it is written, with `InvalidDefault`. A prefill with a part missing makes the field
+incomplete, even when it is trusted.
+
+**A rule cannot expect half a value.** `equals()` with half an address as its expectation is
+refused where the rule is added, with `InvalidRule`. A rule about one part still reads that part
+from half a value: `PartScope::of('price', Money\Part::Currency)` equals `'aud'` for
+`{currency: 'AUD'}` with no amount yet. A currency or a phone number's country is compared
+upper-cased, as it is stored.
+
+**What was sent is on the field's input.** `$field->resolvedInputFor($given)` returns the
+field's `Field\Input`, such as a `Money\Input` with `currency`, `amount`, `missingParts`,
+`violations`, and `value` once it is whole. `resolvedValueFor()` returns `null` for half a value.
+
+**A value is built from its parts, and those it cannot be without are not nullable.**
+`$money->amount` is a `BigDecimal`, `$card->number` a string, `$address->countryCode` a string.
+Code that checked them for `null` can stop.
+
+| Was | Is |
+| --- | --- |
+| `new Money\Value((object) ['currency' => 'AUD', 'amount' => '10.00'])` | `Money\Value::of('AUD', '10.00')`, or `new Money\Value('AUD', BigDecimal::of('10.00'))` |
+| `CreditCard\Value::of(number: $n, expiry: '2027-01')` | `CreditCard\Value::of($n, '2027-01')`; the number and the expiry are no longer optional |
+| `new PhoneNumber\Value($record)` | `PhoneNumber\Value::of('0411 222 333', 'AU')` |
+| `Address\Value::of(street: …, locality: …, country: 'AU')` | `Address\Value::of('AU', street: …, locality: …)`; the country comes first and is required |
+| reading a submitted record yourself, `new Money\Value($record)` | `Money\Input::from($record)->value`, `null` until it is whole |
+
+**`CreditCard::expiryFormat` is gone.** An expiry that was given and cannot be read is a shape
+failure, the same way a bad amount is on `Money`. A message pack with wording for
+`expiryFormat` keeps working, because an unused key is not an error, but nothing will read it.
+
+**`File` is unchanged.** Its `name`, `type` and `size` are one upload's metadata, filled in by
+whatever received the upload rather than typed into three boxes, so a part missing there is
+still unreadable.
+
+**If you implement `Message\Translator`,** rename `forConstraint(Field, ConstraintValidationResult)`
+to `forViolation(Field, Field\Violation)`. `Violation::from($verdict)` turns a failed constraint
+into one. `Message\Set` asks for the shape's violations by part, so it does not call `forShape()`
+for an incomplete value.
+
+**If you wrote a field whose value has parts** that can be half there, its `parse()` may return a
+`Field\Input` instead of the value; see [EXTENDING.md](docs/EXTENDING.md).
+
+**A resolution document** writes the shape `incomplete`, and adds `missingParts` to that entry,
+such as `["amount"]`. `resolution-v1.json` allows both.
+
+**Language packs** need no new keys. The required checks above are worded under the names they
+always had.
 
 ### An unrecognised subdivision is reported, not refused
 

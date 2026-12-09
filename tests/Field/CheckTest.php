@@ -41,6 +41,10 @@ final class CheckTest extends TestCase
 	/**
 	 * Every check a field makes is a case of its own enum, and every case is a check it makes — so
 	 * listing the enum's cases lists what the field can report, before anything is validated.
+	 *
+	 * A part the value cannot be without is checked by the shape rather than by a constraint:
+	 * without it there is only half a value, and nothing a constraint judges. Its `*Required`
+	 * case is still the field's, and is reported among the shape's violations.
 	 */
 	#[Test]
 	#[DataProvider('everyFieldThatChecksSomething')]
@@ -57,9 +61,21 @@ final class CheckTest extends TestCase
 
 		$this->assertEqualsCanonicalizing(
 			array_map(static fn(Check $check): string => (string) $check->value, $enum::cases()),
-			$field->constraints->names,
+			[...$field->constraints->names, ...(self::ESSENTIAL[$field::class] ?? [])],
 		);
 	}
+
+	/**
+	 * The checks a shape reports when a value is only half there, by field.
+	 *
+	 * @var array<class-string<Field>, list<string>>
+	 */
+	private const array ESSENTIAL = [
+		Money::class => ['currencyRequired', 'amountRequired'],
+		PhoneNumber::class => ['numberRequired', 'countryRequired'],
+		Address::class => ['countryRequired'],
+		CreditCard::class => ['numberRequired', 'expiryRequired'],
+	];
 
 	/**
 	 * The part a check concerns is the check's, not the declaration's — so it is known for every

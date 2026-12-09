@@ -46,9 +46,10 @@ abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 	 * Everything there is to say about a resolved field, asked of one language.
 	 *
 	 * Only *failures* produce sentences. A constraint that passed has nothing to report, and one
-	 * that was skipped never ran. A shape failure and a constraint failure are both included, in
-	 * that order, because "this is not a valid card number" comes before anything the number would
-	 * have been checked against.
+	 * that was skipped never ran. A shape failure and the violations are both included, in that
+	 * order, because "this is not a valid card number" comes before anything the number would have
+	 * been checked against. An incomplete value says nothing about the whole: each part it arrived
+	 * without is a violation, worded beside its box.
 	 *
 	 * @param Translator|null $translator null for a schema with no provider, which yields an empty
 	 *        set of the shape the field would have used anyway.
@@ -65,7 +66,9 @@ abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 		$whole = [];
 		$byPart = [];
 
-		if ($result->shape->failed()) {
+		// An incomplete shape is said part by part below, with the sentence each box already has,
+		// rather than once for the whole value as well.
+		if ($result->shape->failed() && !$result->shape->wasIncomplete()) {
 			$said = $translator->forShape($field, $result->shape);
 
 			if ($said !== null) {
@@ -73,17 +76,17 @@ abstract class Set implements IteratorAggregate, Countable, \JsonSerializable
 			}
 		}
 
-		foreach ($result->constraints->getFailed() as $constraint) {
-			$said = $translator->forConstraint($field, $constraint);
+		foreach ($result->violations as $violation) {
+			$said = $translator->forViolation($field, $violation);
 
 			if ($said === null) {
 				continue;
 			}
 
-			if ($constraint->part === null) {
+			if ($violation->part === null) {
 				$whole[] = $said;
 			} else {
-				$byPart[(string) $constraint->part->value][] = $said;
+				$byPart[(string) $violation->part->value][] = $said;
 			}
 		}
 

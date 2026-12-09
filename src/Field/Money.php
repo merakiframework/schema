@@ -5,6 +5,7 @@ namespace Meraki\Schema\Field;
 
 use Meraki\Schema\AtomicField;
 use Meraki\Schema\Exception\InvalidConfiguration;
+use Meraki\Schema\Field\Money\Input;
 use Meraki\Schema\Field\Money\Value;
 use Meraki\Schema\FieldName;
 use Meraki\Schema\Rule\Matcher;
@@ -13,7 +14,6 @@ use Brick\Math\BigDecimal;
 use Brick\Math\Exception\MathException;
 use Brick\Money\Exception\UnknownCurrencyException;
 use Brick\Money\ISOCurrencyProvider;
-use Closure;
 
 /**
  * An amount of money, held as one {@see Value} carrying both the currency and the amount.
@@ -49,7 +49,7 @@ use Closure;
  * amount finer than the currency allows is a typo far more often than it is intent, so it should
  * take a deliberate keystroke rather than being the default.
  *
- * @extends AtomicField<array<string, mixed>|Value|null>
+ * @extends AtomicField<object|Value|null>
  */
 final readonly class Money extends AtomicField
 {
@@ -167,12 +167,14 @@ final readonly class Money extends AtomicField
 	}
 
 	/**
-	 * @param array<string, mixed>|Value $value
+	 * Reads each half; the money is the input's to make, once both are there.
+	 *
+	 * @param object|Value $value
 	 */
-	protected function parse(mixed $value): Value
+	protected function parse(mixed $value): Input
 	{
 		if ($value instanceof Value) {
-			return $value;
+			return Input::of($value);
 		}
 
 		// An object is a record; an array is a list. Money has named parts, so it arrives as the
@@ -181,17 +183,17 @@ final readonly class Money extends AtomicField
 			throw MalformedValue::of(Value::class, 'money is submitted as a record with a currency and an amount');
 		}
 
-		return new Value($value);
+		return Input::from($value);
 	}
 
+	/**
+	 * Every one of these is asked of whole money. A half that did not arrive is the shape's to
+	 * report — *incomplete*, naming it with `currencyRequired` or `amountRequired` — so none of
+	 * them starts by asking which half is there.
+	 */
 	protected function defineConstraints(): Constraint\Set
 	{
 		return new Constraint\Set(
-			// A part that was not sent is named, so a form can mark the box rather than being told
-			// the whole amount is unreadable. A blank one is a shape failure instead: it was a
-			// decision somebody made, and the value refuses it.
-			new Constraint(Money\Check::CurrencyRequired, $this->hasA('currency'), true),
-			new Constraint(Money\Check::AmountRequired, $this->hasA('amount'), true),
 			new Constraint(Money\Check::AllowedCurrencies, $this->isAnAllowedCurrency(...), array_keys($this->allowedCurrencies)),
 			// Every bound here is per currency, so the declared one is only knowable when a single
 			// currency is allowed. `boundFor` supplies the one that actually applied, once the
@@ -212,47 +214,28 @@ final readonly class Money extends AtomicField
 				Money\Check::Scale,
 				$this->matchesScale(...),
 				$this->singleScale(),
-				fn(Value $money): ?int => $money->currency === null ? null : ($this->allowedCurrencies[$money->currency] ?? null),
+				fn(Value $money): ?int => $this->allowedCurrencies[$money->currency] ?? null,
 			),
 		);
 	}
 
-	/**
-	 * Whether the part is there at all.
-	 *
-	 * Absent and `null` both fail; a blank one never reaches here, because the value refuses it
-	 * as unreadable. So this asks one question — "did you give me one" — and the part it names
-	 * is the input a form should mark.
-	 *
-	 * @return Closure(Value): bool
-	 */
-	private function hasA(string $part): Closure
-	{
-		return static fn(Value $money): bool => ($money->parts()[$part] ?? null) !== null;
-	}
-
 	private function isAnAllowedCurrency(Value $money): ?bool
 	{
-		// Nothing to judge until there is a currency; `currencyRequired` reports its absence.
-		if ($money->currency === null || $this->allowedCurrencies === []) {
-			return null;
-		}
-
-		return isset($this->allowedCurrencies[$money->currency]);
+		return $this->allowedCurrencies === [] ? null : isset($this->allowedCurrencies[$money->currency]);
 	}
 
 	private function meetsMinimum(Value $money): ?bool
 	{
-		$min = $money->currency === null ? null : ($this->minAmounts[$money->currency] ?? null);
+		$min = $this->minAmounts[$money->currency] ?? null;
 
-		return ($min === null || $money->amount === null) ? null : $money->amount->isGreaterThanOrEqualTo($min);
+		return $min === null ? null : $money->amount->isGreaterThanOrEqualTo($min);
 	}
 
 	private function meetsMaximum(Value $money): ?bool
 	{
-		$max = $money->currency === null ? null : ($this->maxAmounts[$money->currency] ?? null);
+		$max = $this->maxAmounts[$money->currency] ?? null;
 
-		return ($max === null || $money->amount === null) ? null : $money->amount->isLessThanOrEqualTo($max);
+		return $max === null ? null : $money->amount->isLessThanOrEqualTo($max);
 	}
 
 	/**
@@ -264,11 +247,9 @@ final readonly class Money extends AtomicField
 	 */
 	private function matchesScale(Value $money): ?bool
 	{
-		$scale = $money->currency === null ? null : ($this->allowedCurrencies[$money->currency] ?? null);
+		$scale = $this->allowedCurrencies[$money->currency] ?? null;
 
-		return ($scale === null || $money->amount === null)
-			? null
-			: $money->amount->stripTrailingZeros()->getScale() <= $scale;
+		return $scale === null ? null : $money->amount->stripTrailingZeros()->getScale() <= $scale;
 	}
 
 	/**
@@ -296,7 +277,7 @@ final readonly class Money extends AtomicField
 	 */
 	private function boundFor(array $bounds, Value $money): ?string
 	{
-		$bound = $money->currency === null ? null : ($bounds[$money->currency] ?? null);
+		$bound = $bounds[$money->currency] ?? null;
 
 		return $bound === null ? null : (string) $bound;
 	}
