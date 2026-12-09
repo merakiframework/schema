@@ -10,6 +10,32 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### This library and the format's checker agree on every pack
+
+`b5a620c5` · 2026-12-09
+
+meraki/schema-spec now ships check-language-pack. It applies the rules
+language-pack-v1.json holds as data, so a pack's CI can check it
+without this library installed. The two checkers must agree: a pack
+that passes there and fails here breaks on a user's form, and one that
+fails there and passes here can never ship.
+
+FormatCheckerAgreementTest holds them to the same verdict:
+
+- on 399 entries, each key family against a table of messages that
+  covers the escapes, literals, placeholders and every MF2 feature
+  the subset refuses;
+- on a file's own layout: line endings, metadata, a key written twice,
+  a missing or empty @locale, a byte order mark;
+- on the fixture packs;
+- on coverage: what each locale is missing.
+
+The table includes {|a\\|}, the literal the previous commit fixed.
+
+MESSAGES.md now leads with the format's checker for writing a pack
+and keeps schema-lang beside it. The READMEs describe schema-spec as
+holding the language pack format and its checker too.
+
 ### A definition names definition-v1.json, and still reads v1.json
 
 `2005255f` · 2026-12-09

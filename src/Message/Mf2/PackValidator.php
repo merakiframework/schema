@@ -151,18 +151,25 @@ final class PackValidator
 	}
 
 	/**
-	 * The keys a pack needs for every failure to have *something* to say: every shape problem,
-	 * every constraint name at its generic rung, and a name for every kind and part a message can
-	 * interpolate.
+	 * The keys a pack needs for every failure to have *something* to say, and for every sentence to
+	 * be built from its own words: every shape problem, every constraint name at its generic rung, a
+	 * name for every kind and part a message can interpolate, a list's separators, and the words for
+	 * yes and no.
+	 *
+	 * The separators and the yes and no have fallbacks, so a pack without them still renders, but
+	 * the fallbacks are English. `, ` and ` or ` in a German list, or `true` in a French sentence,
+	 * is a gap even though nothing is blank.
 	 *
 	 * Deliberately the generic rungs only. The specific ones — `password.minLength` — exist so a
 	 * pack can say something better, and not having a better thing to say is not a gap.
+	 *
+	 * This is the `completePack` of `language-pack-v1.json`, and a test holds the two together.
 	 *
 	 * @return list<string>
 	 */
 	private static function wanted(): array
 	{
-		$keys = [];
+		$keys = Vocabulary::FIXED_KEYS;
 
 		foreach (Vocabulary::SHAPE_PROBLEMS as $problem) {
 			$keys[] = "shape.{$problem}";

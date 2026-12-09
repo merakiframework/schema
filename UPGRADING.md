@@ -675,6 +675,11 @@ Generic keys — `minLength`, `shape.missing`, `part.postal_code`, `list.separat
 `vendor/bin/schema-lang validate .` names every key a pack still writes the old way, and
 `schema-lang keys` prints the new set.
 
+A complete pack now has its own `list.separator`, `list.lastSeparator`, `bound.true` and
+`bound.false`. A pack without them renders as before, with English fallbacks, but
+`schema-lang missing` reports them and `schema-lang validate . --strict` refuses the pack, as the
+format's `check-language-pack --strict` does.
+
 A field you wrote is named by the same rule: its class's short name, kebab-cased, so `Isbn.isbn13`
 becomes `isbn.isbn13` and `App\Field\TaxFileNumber` is `tax-file-number`. `Field\Kind::of($field)`
 says what yours is called. A `Field\MalformedValue` message names the kind the same way:

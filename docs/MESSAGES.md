@@ -246,6 +246,14 @@ Without `--strict` it passes an incomplete pack and says what each locale has no
 is a report rather than a verdict: a pack covering ninety constraints out of a hundred is worth
 shipping.
 
+Complete means something to say for every failure, at its generic rung, *and* the words a sentence
+is built from: `list.separator`, `list.lastSeparator`, `bound.true` and `bound.false`. Those four
+fall back to `, `, ` or `, `true` and `false`, so a pack without them still renders; it renders
+English in the middle of a sentence in its own language, which is why coverage asks for them.
+
+`vendor/bin/check-language-pack --keys` lists every key a pack may define and the variables each
+may name.
+
 This library has a checker of its own, which reads the vocabulary off its classes rather than the
 format's file:
 
