@@ -1342,25 +1342,42 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/merakiframework/schema-spec.git",
-                "reference": "e17af20ea1dcfead8b4a6a806d53db1cd56857a6"
+                "reference": "430de81b913cc2636da02d600ed0c6b61f6c752f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/e17af20ea1dcfead8b4a6a806d53db1cd56857a6",
-                "reference": "e17af20ea1dcfead8b4a6a806d53db1cd56857a6",
+                "url": "https://api.github.com/repos/merakiframework/schema-spec/zipball/430de81b913cc2636da02d600ed0c6b61f6c752f",
+                "reference": "430de81b913cc2636da02d600ed0c6b61f6c752f",
                 "shasum": ""
             },
+            "require": {
+                "php": ">=8.2"
+            },
+            "require-dev": {
+                "opis/json-schema": "^2.6",
+                "phpunit/phpunit": "^11.5"
+            },
             "default-branch": true,
+            "bin": [
+                "bin/check-language-pack"
+            ],
             "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Meraki\\SchemaSpec\\": "src/"
+                }
+            },
             "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
-            "description": "The JSON document formats of meraki/schema — definitions, resolutions and the message vocabulary language packs are written against — defined as JSON Schema and shared by every implementation.",
+            "description": "The document formats of meraki/schema — definitions, resolutions and language packs — defined as JSON Schema and shared by every implementation, with a checker a language pack runs in its own CI.",
             "homepage": "https://github.com/merakiframework/schema-spec",
             "keywords": [
                 "Forms",
+                "i18n",
                 "json-schema",
+                "messageformat",
                 "schema",
                 "specification"
             ],
@@ -1368,7 +1385,7 @@
                 "issues": "https://github.com/merakiframework/schema-spec/issues",
                 "source": "https://github.com/merakiframework/schema-spec"
             },
-            "time": "2026-12-08T06:35:13+00:00"
+            "time": "2026-12-09T09:18:59+00:00"
         },
         {
             "name": "myclabs/deep-copy",

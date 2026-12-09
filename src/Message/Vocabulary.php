@@ -19,7 +19,7 @@ use ReflectionClass;
  * cannot go stale, which is the failure this is here to prevent: a pack quietly missing wording for
  * a constraint added two releases ago.
  *
- * The vocabulary is published, too, as `vocabulary-v1.json` in meraki/schema-spec, so a pack is
+ * The vocabulary is published, too, in `language-pack-v1.json` in meraki/schema-spec, so a pack is
  * written against the format rather than against this library, and an implementation in another
  * language words its verdicts under the same keys. Kinds are named as the documents name field
  * types, by {@see Field\Kind}. A test holds what is read here to exactly what the format lists, so

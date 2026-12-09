@@ -662,7 +662,7 @@ check concerns moves from the constraint to the case, so `Constraint` loses its 
 
 A key's kind segment is the field's type as a definition document writes it, not its PHP class
 name. The keys a pack may define are now part of the format: meraki/schema-spec lists them in
-`vocabulary-v1.json`, and this library is held to that list.
+`language-pack-v1.json`, and this library is held to that list.
 
 | Was | Is |
 | --- | --- |
@@ -683,6 +683,24 @@ says what yours is called. A `Field\MalformedValue` message names the kind the s
 Why: a pack is written by translators who never read this library's source, and was the one place
 a PHP class name leaked into anything another implementation reads. A UI drawing a resolution
 already has `credit-card`; now it builds a key from it without a table of class names.
+
+### The definition format is named `definition-v1.json`
+
+meraki/schema-spec names each format for the document it validates. So the definition format,
+first published as `v1.json`, is now `definition-v1.json`, beside `resolution-v1.json` and
+`language-pack-v1.json`. A document now names it in `$schema`:
+
+| Was | Is |
+| --- | --- |
+| `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json"` | `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/definition-v1.json"` |
+
+Nothing needs converting. schema-spec keeps `v1.json` as an alias of the new file, and it is the
+same edition: `Json\Reader` reads a document naming either one. `Json\Version::named($url)` finds
+the edition under either name, where `Version::tryFrom()` knows only the current one.
+
+Fingerprints change once, because `$schema` is part of the hashed document. A UI that stored a
+document written by an earlier alpha, and hashes it to match a resolution, should store it again as
+`json_encode($schema)` writes it now.
 
 ### Rules
 
@@ -915,7 +933,7 @@ reader refuses it rather than guessing:
 
 | `1.x` | `2.0` | Why |
 | --- | --- | --- |
-| no version | `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json"` | A reader refuses an edition it does not know instead of misreading it |
+| no version | `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/definition-v1.json"` | A reader refuses an edition it does not know instead of misreading it |
 | no time zone | `"timeZone": "Australia/Sydney"`, required | Which day it is belongs to the schema, not to whichever machine reads it |
 | `"value"` on every field | gone | A submitted or prefilled value is per-request and never belongs to a definition |
 | `min`, `max`, every key always written | `minLength`, `minValue`, … and only what was configured | Names say what they measure; a baseline left out stays the library's to raise |
