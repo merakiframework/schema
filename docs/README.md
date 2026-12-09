@@ -60,6 +60,6 @@ and what one request came to — and what they may contain is defined next door:
 
 | | |
 | --- | --- |
-| [`meraki/schema-spec`](https://github.com/merakiframework/schema-spec) | The definition and resolution formats, as JSON Schema, shared by every implementation |
+| [`meraki/schema-spec`](https://github.com/merakiframework/schema-spec) | The definition, resolution and language pack formats, as JSON Schema, shared by every implementation, with the checker a pack runs in its own CI |
 | [`meraki/schema-html`](https://github.com/merakiframework/schema-html) | Render a schema as a form, normalize request input |
 | [`meraki/schema-language-english`](https://github.com/merakiframework/schema-language-english) | The English language pack |

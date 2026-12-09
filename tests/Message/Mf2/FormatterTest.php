@@ -88,6 +88,28 @@ final class FormatterTest extends TestCase
 		$this->assertSame('a}b', $this->formatter->format('{|a' . chr(92) . '}b|}', []));
 	}
 
+	#[Test]
+	public function a_literal_may_end_in_an_escaped_backslash(): void
+	{
+		// `{|a\\|}` ends in `\|`, but the backslash before the pipe is the second half of an
+		// escape, so the pipe closes the literal. Looking only at the last two characters reads it
+		// as an escaped pipe and refuses a message the format allows.
+		$backslash = chr(92);
+
+		$this->assertSame("a{$backslash}", $this->formatter->format("{|a{$backslash}{$backslash}|}", []));
+		$this->assertSame("{$backslash}", $this->formatter->format("{|{$backslash}{$backslash}|}", []));
+	}
+
+	#[Test]
+	public function a_literal_whose_last_pipe_is_escaped_is_never_closed(): void
+	{
+		$backslash = chr(92);
+
+		$this->expectException(BadMessage::class);
+
+		$this->formatter->format("{|a{$backslash}{$backslash}{$backslash}|}", []);
+	}
+
 	/** @return iterable<string, array{string}> */
 	public static function unsupported(): iterable
 	{

@@ -54,7 +54,7 @@ final class DocumentTest extends TestCase
 		$this->assertJsonStringEqualsJsonString(
 			<<<'JSON'
 			{
-				"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json",
+				"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/definition-v1.json",
 				"name": "booking",
 				"timeZone": "Australia/Sydney",
 				"fields": [

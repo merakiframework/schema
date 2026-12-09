@@ -28,6 +28,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Reader::class)]
 #[CoversClass(Read::class)]
 #[CoversClass(MalformedDocument::class)]
+#[CoversClass(Version::class)]
 final class ReaderTest extends TestCase
 {
 	/**
@@ -54,6 +55,28 @@ final class ReaderTest extends TestCase
 
 		$this->assertSame('test', (string) $schema->name);
 		$this->assertSame(3, $schema->fields->getByName('username')->minLength);
+	}
+
+	/**
+	 * The definition format was first published as v1.json, and every document written before it
+	 * was renamed definition-v1.json names that. It is the same edition under its first name, so
+	 * those documents read as they always did.
+	 */
+	#[Test]
+	public function it_reads_a_document_naming_the_format_by_its_first_name(): void
+	{
+		$schema = (new Reader())->read((string) json_encode([
+			'$schema' => 'https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json',
+			'name' => 'test',
+			'timeZone' => 'UTC',
+			'fields' => [['type' => 'text', 'name' => 'username']],
+			'rules' => [],
+		]));
+
+		$this->assertSame('test', (string) $schema->name);
+		$this->assertSame(Version::V1, Version::named('https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json'));
+		$this->assertSame(Version::V1, Version::named('https://raw.githubusercontent.com/merakiframework/schema-spec/main/definition-v1.json'));
+		$this->assertNull(Version::named('https://raw.githubusercontent.com/merakiframework/schema-spec/main/resolution-v1.json'));
 	}
 
 	/** @return iterable<string, array{string}> */

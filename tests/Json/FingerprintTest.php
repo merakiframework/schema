@@ -37,7 +37,7 @@ final class FingerprintTest extends TestCase
 		$schema = new Definition('UTC', 'tiny');
 		$schema->add($schema->createTextField('a')->minLengthOf(2));
 
-		$canonical = '{"$schema":"https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json",'
+		$canonical = '{"$schema":"https://raw.githubusercontent.com/merakiframework/schema-spec/main/definition-v1.json",'
 			. '"fields":[{"minLength":2,"name":"a","type":"text"}],"name":"tiny","rules":[],"timeZone":"UTC"}';
 
 		$this->assertSame($canonical, Canonical::of($schema));

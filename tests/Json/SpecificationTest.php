@@ -42,7 +42,7 @@ final class SpecificationTest extends TestCase
 	 */
 	private static function definition(): stdClass
 	{
-		$file = InstalledVersions::getInstallPath('meraki/schema-spec') . '/v1.json';
+		$file = InstalledVersions::getInstallPath('meraki/schema-spec') . '/definition-v1.json';
 		$definition = json_decode((string) file_get_contents($file));
 
 		self::assertInstanceOf(stdClass::class, $definition, "{$file} is not a JSON object.");
@@ -90,6 +90,35 @@ final class SpecificationTest extends TestCase
 	}
 
 	/**
+	 * The format was first published as v1.json, and documents written then name it. The file
+	 * stays as an alias of definition-v1.json, so what this library writes is valid under either
+	 * name, which is what lets the reader treat them as one edition.
+	 */
+	#[Test]
+	#[DataProvider('writtenSchemas')]
+	public function a_document_naming_the_format_by_its_first_name_is_still_one_it_describes(Definition $schema): void
+	{
+		$firstName = 'https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json';
+		$alias = json_decode((string) file_get_contents(InstalledVersions::getInstallPath('meraki/schema-spec') . '/v1.json'));
+		self::assertInstanceOf(stdClass::class, $alias);
+		self::assertSame($firstName, $alias->{'$id'});
+
+		$validator = new Validator();
+		$validator->resolver()?->registerRaw(self::definition(), Version::CURRENT->value);
+		$validator->resolver()?->registerRaw($alias, $firstName);
+
+		$document = json_decode((string) json_encode($schema));
+		self::assertInstanceOf(stdClass::class, $document);
+		$document->{'$schema'} = $firstName;
+
+		$result = $validator->validate($document, $firstName);
+		$errors = $result->error() === null ? [] : (new ErrorFormatter())->format($result->error());
+
+		$this->assertTrue($result->isValid(), (string) json_encode($errors, JSON_PRETTY_PRINT));
+		$this->assertSame(Version::V1, Version::named($firstName));
+	}
+
+	/**
 	 * @return stdClass the resolution format's definition, decoded
 	 */
 	private static function resolutionDefinition(): stdClass
@@ -103,11 +132,11 @@ final class SpecificationTest extends TestCase
 	}
 
 	/**
-	 * @return stdClass the message vocabulary's definition, decoded
+	 * @return stdClass the language pack format, whose $defs are the message vocabulary, decoded
 	 */
 	private static function vocabularyDefinition(): stdClass
 	{
-		$file = InstalledVersions::getInstallPath('meraki/schema-spec') . '/vocabulary-v1.json';
+		$file = InstalledVersions::getInstallPath('meraki/schema-spec') . '/language-pack-v1.json';
 		$definition = json_decode((string) file_get_contents($file));
 
 		self::assertInstanceOf(stdClass::class, $definition, "{$file} is not a JSON object.");
@@ -125,7 +154,7 @@ final class SpecificationTest extends TestCase
 	{
 		$listed = self::vocabularyDefinition()->{'$defs'}->{$definition}->enum ?? null;
 
-		self::assertIsArray($listed, "vocabulary-v1.json has no '{$definition}' list.");
+		self::assertIsArray($listed, "language-pack-v1.json has no '{$definition}' list.");
 		sort($listed);
 
 		return array_values($listed);

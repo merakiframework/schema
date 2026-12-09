@@ -10,6 +10,50 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A definition names definition-v1.json, and still reads v1.json
+
+`2005255f` · 2026-12-09
+
+meraki/schema-spec names each format for the document it validates,
+so the definition format, first published as v1.json, is now
+definition-v1.json, beside resolution-v1.json and
+language-pack-v1.json. v1.json stays there as an alias of it.
+
+- The writer names definition-v1.json in $schema.
+- The reader reads either name as Version::V1, through
+  Version::named(), so every document written by an earlier alpha
+  still reads.
+- Fingerprints change once, because $schema is part of the hashed
+  document. UPGRADING says so.
+
+The lock moves meraki/schema-spec to the merge that renamed the
+files. SpecificationTest reads them under their new names, and checks
+that a written document naming v1.json is valid through the alias.
+
+### A literal may end in an escaped backslash
+
+`3ac3e1ec` · 2026-12-09
+
+{|a\\|} is a closed literal holding "a\": the backslashes escape each
+other, and the pipe after them closes it. The formatter looked only at
+the last two characters, saw "\|", and refused it as a literal that
+was never closed, which the format and real MF2 both accept.
+
+It now counts the backslashes before the closing pipe: an odd number
+escapes it, an even number does not.
+
+### Look for a card's secrets value by value, not in the whole document
+
+`87001057` · 2026-12-09
+
+The test that a resolution never writes a card's number or security code
+searched the encoded document for "737" and "4111". The document also
+carries a timestamp and a hash, whose digits are chance, so a run whose
+clock read …10.627375Z failed with nothing leaked.
+
+It now compares the decoded document's values: none is the security
+code, and none holds the card number, grouped or not.
+
 ### A language pack names a kind as the documents do
 
 `b2f0947b` · 2026-12-09

@@ -171,7 +171,7 @@ nothing, and a key nobody wrote produces no message rather than an error.
 
 A kind is named as a definition document names its type — `email-address`, `credit-card` — never by
 a PHP class name, so a pack is written against the format rather than against this library. The
-keys are listed in [`vocabulary-v1.json`](https://github.com/merakiframework/schema-spec/blob/main/vocabulary-v1.json)
+keys are listed in [`language-pack-v1.json`](https://github.com/merakiframework/schema-spec/blob/main/language-pack-v1.json)
 in meraki/schema-spec, beside the definition and resolution formats, and a test holds this library
 to that list.
 
@@ -221,30 +221,43 @@ $result->forField('lines')->itemAt('first_run')->forField('sku')->messages->firs
 ## Writing a pack
 
 Create a repository with `.mfr` files at its root, one per locale, and a `composer.json` with no
-autoload section. Then:
+autoload section. Then check it with the format's own checker, which needs nothing else installed:
+
+```
+composer require --dev meraki/schema-spec
+vendor/bin/check-language-pack . --strict
+```
+
+That is what stands in for a compiler when a package contains no code. The rules it applies are
+data in `language-pack-v1.json` in meraki/schema-spec, not code in this library, so a pack is
+checked against the format whichever implementation renders it. It catches:
+
+- a file that is not a valid resource — a line that is not `key = message`, a missing `@locale`, a
+  key defined twice;
+- a `@locale` that disagrees with the file name, which would make the file unreachable;
+- a variant with no base — `fr_CA.mfr` claims by its name to be a variation of `fr`;
+- a message using more of MF2 than every implementation renders;
+- a key the format does not list — a typo, or wording for a constraint that was renamed;
+- a message naming a variable nothing will fill, such as `{$minimum}` where the library supplies
+  `{$bound}`. **This is the one a translator is most likely to write and the hardest to notice,**
+  because the sentence reads perfectly until it runs.
+
+Without `--strict` it passes an incomplete pack and says what each locale has no wording for. That
+is a report rather than a verdict: a pack covering ninety constraints out of a hundred is worth
+shipping.
+
+This library has a checker of its own, which reads the vocabulary off its classes rather than the
+format's file:
 
 ```
 composer require --dev meraki/schema
 vendor/bin/schema-lang validate .
 ```
 
-That is what stands in for a compiler when a package contains no code. It reads the vocabulary off
-this library's own classes, so it cannot go stale — and those are held to the published vocabulary in
-meraki/schema-spec, so a pack that passes here is written in the format's terms. It catches:
-
-- a file that is not a valid resource — a line that is not `key = message`, a missing `@locale`, a
-  key defined twice;
-- a `@locale` that disagrees with the file name, which would make the file unreachable;
-- a variant with no base — `fr_CA.mfr` claims by its name to be a variation of `fr`;
-- a message using anything the formatter does not implement;
-- a key this library never asks for — a typo, or wording for a constraint that was renamed;
-- a message naming a variable nothing will fill, such as `{$minimum}` where the library supplies
-  `{$bound}`. **This is the one a translator is most likely to write and the hardest to notice,**
-  because the sentence reads perfectly until it runs.
-
-`schema-lang keys` lists every key a pack may define and the variables each may name.
-`schema-lang missing <dir>` reports coverage, which is a report rather than a verdict — a pack
-covering ninety constraints out of a hundred is worth shipping.
+A test holds the two to the same verdict, entry by entry and pack by pack, and holds the classes to
+the keys the format lists, so a pack that passes one passes the other. `schema-lang keys` lists every
+key a pack may define and the variables each may name, and `schema-lang missing <dir>` reports
+coverage.
 
 ## The MF2 subset, and why it is small
 

@@ -29,7 +29,7 @@ use Meraki\Schema\Message\Translator;
  * nobody fills in costs nothing.
  *
  * A kind is named as a definition document names its type, by {@see Field\Kind}: `credit-card`,
- * never `CreditCard`. The keys are the ones meraki/schema-spec lists in `vocabulary-v1.json`, so a
+ * never `CreditCard`. The keys are the ones meraki/schema-spec lists in `language-pack-v1.json`, so a
  * pack is written against the format rather than against this library's classes.
  *
  * A field somebody else wrote is looked up under its own kind — `App\Field\Isbn` is `isbn` — and

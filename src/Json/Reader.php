@@ -96,7 +96,7 @@ final readonly class Reader
 
 		$version = Read::stringIn($document, '$schema', '');
 
-		if (Version::tryFrom($version) === null) {
+		if (Version::named($version) === null) {
 			throw MalformedDocument::namesAnUnreadableVersion(
 				$version,
 				array_map(static fn(Version $known): string => $known->value, Version::cases()),
