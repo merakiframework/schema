@@ -180,7 +180,6 @@ final readonly class Input implements Field\Input
 			}
 		}
 
-		/** @var list<string> $lines */
 		return $lines;
 	}
 

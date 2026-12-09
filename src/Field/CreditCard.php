@@ -318,7 +318,7 @@ final readonly class CreditCard extends AtomicField implements HasPartPresence
 		return $this->clock->getTime();
 	}
 
-	private function hasAWellFormedNumber(Value $card): ?bool
+	private function hasAWellFormedNumber(Value $card): bool
 	{
 		return preg_match(self::NUMBER_PATTERN, $card->number) === 1;
 	}

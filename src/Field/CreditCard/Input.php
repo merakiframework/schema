@@ -167,7 +167,7 @@ final readonly class Input implements Field\Input
 	 */
 	public static function expiryIn(string $given): LocalDate
 	{
-		return Expiry::tryFrom(self::textIn('expiry', $given))?->date
+		return Expiry::tryFrom(self::textIn('expiry', $given))->date
 			?? throw MalformedValue::of(Value::class, sprintf('"%s" is not an expiry date', $given));
 	}
 

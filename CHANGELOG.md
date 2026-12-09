@@ -10,6 +10,35 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Half a value is incomplete, and says which parts it lacks
+
+`e1ec2f50` · 2026-12-09
+
+Money with no amount, a card with no number or expiry, a phone number or an address with no
+country used to pass the shape and fail a *Required constraint, so the field's other constraints
+were asked about half a value and anything reading the value had to ask whether it had one. The
+shape is now incomplete and names the missing parts, and no constraint runs until they arrive.
+It fails a field whether or not it is optional, because something was sent.
+
+Each of the four fields reads a record through an Input beside its value: the parts as read, the
+essential parts that are missing, a Violation for each, and the value once it is whole. parse()
+returns it, and Field::resolvedInputFor() hands it out. The value's constructor takes typed
+parts and its essential properties are not nullable, so Money\Value::of('AUD', '10.00') and
+Address\Value::of('AU', ...) are how one is written by hand. File keeps no Input: its parts come
+from whatever received the upload, so a missing one is still unreadable.
+
+The essential *Required checks keep their names and Check cases, and are reported among the
+shape's violations. ResolvedField::$violations lists those, then each failed constraint, as
+Field\Violation, and Translator::forConstraint() becomes forViolation(), so a pack words a
+missing part the way it words a failed constraint and needs no new keys. A part sent blank or
+unreadable is unreadable, as before, even when another is missing.
+
+A default with a part missing raises InvalidDefault where it is written, a half prefill is
+incomplete even when trusted, and a rule expecting half a value is refused. A rule about one
+part still reads it from half a value, and compares a currency or a phone number's country
+upper-cased, as it is stored. The resolution document writes the shape incomplete and adds
+missingParts, which meraki/schema-spec now allows.
+
 ### Restore a verdict's written shape and name BackedEnum in full
 
 `11265af1` · 2026-12-08

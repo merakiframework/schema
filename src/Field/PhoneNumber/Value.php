@@ -56,7 +56,7 @@ final readonly class Value implements ParsedValue, HasParts
 		$region = $country === null ? (string) $util->getRegionCodeForNumber($number) : strtoupper($country);
 
 		if (!$util->isValidNumberForRegion($number, $region)) {
-			throw MalformedValue::of(self::class, sprintf('that is not a valid number in %s', $region));
+			throw MalformedValue::of(self::class, "that is not a valid number in {$region}");
 		}
 
 		$this->number = $number;

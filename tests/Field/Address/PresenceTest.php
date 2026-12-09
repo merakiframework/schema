@@ -271,7 +271,10 @@ final class PresenceTest extends TestCase
 		$this->assertTrue($result->shape->wasIncomplete());
 		$this->assertSame([Part::Country], $result->shape->missingParts);
 		$this->assertNull($result->value);
-		$this->assertSame('Newcastle', $field->resolvedInputFor($given)?->dependentLocality);
+		$input = $field->resolvedInputFor($given);
+
+		$this->assertInstanceOf(Input::class, $input);
+		$this->assertSame('Newcastle', $input->dependentLocality);
 	}
 
 	/** @return array<string, array{string}> */
