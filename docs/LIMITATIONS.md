@@ -7,8 +7,8 @@ It began as an audit of `v1.13.0-alpha` and has been kept current since. Where a
 fixed it says so and keeps the original description, because the record of what went wrong is
 worth more than a shorter page.
 
-The library is **pre-release**. See [ROADMAP.md](ROADMAP.md) for the release ladder and
-[the release verdict](ROADMAP.md#release-verdict) for why.
+`1.x` should not be used: it is no longer maintained, and every defect below is fixed only in
+`2.0`. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 - [Known defects](#known-defects) — all fixed; kept as the record of what they were
 - [Design constraints](#design-constraints) — intentional behaviour that will surprise you
@@ -88,7 +88,7 @@ the author typed, a serialised schema can never contain user data. See
 
 ### B7 — Sharing one schema across concurrent requests leaks data between them
 
-**Fixed on `main`, for `2.0.0`.** `validate()` and `resolve()` take the request's data as
+**Fixed in 2.0.** `validate()` and `resolve()` take the request's data as
 an argument and return a `ResolvedField` per field, writing nothing back. A schema can be
 built once at boot and shared, which is what long-lived workers (Swoole, RoadRunner,
 FrankenPHP) need.
@@ -199,8 +199,8 @@ observe through the API, which is exactly why it needed a test that looks at the
 rather than at the answer.
 
 `input()` and the field properties behind it are now gone, so a schema is safe to share
-without qualification. Sealing the definition outright — making a field `readonly` rather
-than merely unwritten — is the remaining work; see [ROADMAP.md](ROADMAP.md).
+without qualification. The definition is sealed outright, too: every field is `readonly`, so
+nothing can write to one rather than nothing merely doing so.
 
 ---
 
@@ -326,9 +326,9 @@ Collection rows, which this entry also used to rule out, are addressable now: a 
 rather than a position, so `#/fields/attendees/value/alice/email/value` means the same row on every
 request. See [API.md](API.md#reaching-into-a-collection).
 
-**The scope string format is still not frozen at `2.0.0-alpha.3`** even though the rest of the
-public API is. Widening it stays additive — existing scope strings keep their meaning — and nested
-parts are the remaining candidate.
+**The scope string format is frozen with the rest of the public API.** Nested parts would widen
+it, and widening is additive — every scope string valid in `2.0` keeps its meaning — so they can
+arrive in a minor release if something needs them.
 
 `ValueScope::of()` silently ignores arguments past the second rather than raising, which is worth
 knowing if you build scopes dynamically.

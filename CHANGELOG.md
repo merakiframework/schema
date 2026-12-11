@@ -10,6 +10,17 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Install the English pack by its release, not dev-main
+
+`983c1df2` · 2026-12-11
+
+meraki/schema-language-english 1.0.0 is released. It is versioned by
+the format it is written to, language-pack-v1.json in
+meraki/schema-spec, not by this library, so it has stable releases
+while 2.0 is still in alpha. The README and COMPARISON.md install it
+without :dev-main, and the README says why a stable pack can sit
+beside an alpha library.
+
 ### A complete pack has its own words for a list and for yes and no
 
 `00343e72` · 2026-12-09
@@ -3106,7 +3117,7 @@ Level 7 is 39 errors of a different kind again — 29 argument.type, 5
 return.type, 5 assign.propertyType, most of them list-versus-array artifacts of
 the spread operator — and is tracked rather than done here.
 
-## tools/check-conventions.php
+##### tools/check-conventions.php
 
 PHPStan does not report unused imports or `string[]`-style array types at any
 level, and that is not an oversight: an unused import is not unsound, and
@@ -3419,7 +3430,7 @@ should have to know PartScope exists before they can address one. PartScope::of(
 stays for building one directly; this is the spelling the docs, tests and
 examples now use.
 
-### The classes stay distinct, and that is the point
+###### The classes stay distinct, and that is the point
 
 They are siblings, not a subtype pair, and the factory hands back whichever the
 arguments describe rather than collapsing them. Three places dispatch on the
@@ -3436,7 +3447,7 @@ Which is why PartScope extends Scope rather than ValueScope. Path nesting is not
 type nesting: a country is *located* inside an address, not *a kind of* address,
 and asserting the second would silently break both checks above.
 
-### The narrowing is checked, not hoped for
+###### The narrowing is checked, not hoped for
 
     /** @return ($part is null ? ValueScope : PartScope) */
 
@@ -3501,7 +3512,7 @@ That is the arrangement every other value already has — `Number\Value` keeps a
 BigDecimal on a property and renders through __toString, and so do the temporal
 types. Reach for the property to compare, the string to display.
 
-### The one scalar that needed spelling out
+###### The one scalar that needed spelling out
 
 `Enum` allows any scalar case, provided they are all the same type — so booleans
 are legal, and PHP casts false to the empty string. A template would render
@@ -3512,7 +3523,7 @@ Worth saying that a two-case boolean enum is a Boolean field written the long wa
 round, and Boolean has mustBeAccepted() and a matcher that suits it. This makes
 the unusual case render correctly; it is not encouragement.
 
-### The matcher followed on its own
+###### The matcher followed on its own
 
 Being Stringable moves Enum from Matcher\Basic to Matcher\Text, so an enum field
 now offers `contains` and `matches` — useful for a prefixed code, redundant
@@ -3574,7 +3585,7 @@ The remaining ten values enforce their own invariants, and the contract is
 tightened now that every field satisfies it: `parse()` returns a `ParsedValue`,
 never null.
 
-### A value takes what the field takes
+###### A value takes what the field takes
 
 `Money\Value` was `(string $currency, BigDecimal $amount)` while the field
 accepted `{currency, amount}` — so a field read input and a value trusted
@@ -3587,7 +3598,7 @@ as the readable way to write one by hand:
 it, so the invariant is enforced in one place. Same for `File`, `CreditCard` and
 `Address`.
 
-### What moved, and what could not
+###### What moved, and what could not
 
 Most shape checks are facts about the value and moved wholesale: the email
 grammar, the URI parse, the ISBN canonicalising in the example that prompted
@@ -3608,7 +3619,7 @@ stops re-parsing a string already proved to be a URI. `Uuid\Value` folds case at
 construction instead of in `strcasecmp()` on every comparison, so two equal UUIDs
 finally read back as the same string.
 
-### parse() no longer returns null
+###### parse() no longer returns null
 
 There was one caller left that wanted the reason — `defaultsTo()` — and it was
 the only audience that could act on it. `Definition` decides who absorbs the
@@ -3632,7 +3643,7 @@ The first nine of nineteen. A value's constructor now enforces its own invariant
 and canonicalises, `parse()` raises rather than returning null, and `Definition`
 decides what happens to the exception.
 
-### Why the value has to own it
+###### Why the value has to own it
 
 `EmailAddress\Value` lower-cases the domain, and `equals()` depends on that having
 happened. The lower-casing lived in the field, so:
@@ -3646,7 +3657,7 @@ An invariant a value's own equality relies on cannot be enforced outside it.
 UUIDs still read back as different strings. RFC 9562 says which spelling is
 canonical, so it is folded once at construction and `equals()` is `===` again.
 
-### Why parse() raises
+###### Why parse() raises
 
 The definition-time check could only say *"The default for "email" is not a value
 it can hold"*, because `parse()` had thrown the reason away one frame earlier —
@@ -3735,7 +3746,7 @@ the argument**. PHP cannot vary a return type by argument, so `when($field)` and
 been given. Moving the field to the left is what makes either half type-safe, and
 it is the only thing that could have.
 
-### when(): only the questions the value can answer
+###### when(): only the questions the value can answer
 
 `Field::when()` returns one of four matchers, picked by what the field parses to:
 Comparable earns the five ordered questions, Stringable earns the two textual
@@ -3759,7 +3770,7 @@ offering less than it could.
 at a part. It cannot resolve a type, so it answers with all twelve and leans on
 the check that runs when the rule is added.
 
-### then(): the field, configured
+###### then(): the field, configured
 
 `thenRequire()`, `thenMakeOptional()` and their else-halves are gone, along with
 `Outcome\MakeRequired` and `Outcome\MakeOptional`. You call the field's own
@@ -3792,7 +3803,7 @@ then-branch, and it stops being a no-op the moment another rule touches the fiel
 never reaches the field — rather than about the definition, so no wither expresses
 it.
 
-### Elsewhere
+###### Elsewhere
 
 - `Field::when()` and `Field::reconfiguredWith()` are new interface members. A
   field of your own must declare the first; docs/EXTENDING.md and FIELD-API.md
@@ -3828,7 +3839,7 @@ range ends.
 and an `isAtMost` and asks both, so its inclusivity is inherited rather than
 picked and cannot drift from theirs. Prose alone could not have promised that.
 
-### Refused where they are written, not left to never fire
+###### Refused where they are written, not left to never fire
 
 A rule that can never hold raises nothing while looking like a working rule,
 which is the defect `Condition\Comparison` exists to have fixed. So each new way
@@ -3848,7 +3859,7 @@ which applied: "that field cannot hold 'eighteen'" and "what that field holds ha
 no order" are different mistakes needing different corrections, and one message
 covering both would be wrong about at least one of them.
 
-### Two narrowings, both deliberate
+###### Two narrowings, both deliberate
 
 **`contains` is text only**, where the vocabulary said "text, collection". A
 collection's rows are *records*, and `contains('SKU-1')` has no honest reading

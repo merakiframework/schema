@@ -135,6 +135,34 @@ function releases(array $commits): array
 	return array_reverse($releases);
 }
 
+/**
+ * Pushes a heading in a commit body below the entry it belongs to.
+ *
+ * A release is `##` and an entry `###`, so a body that opens a section with `## Why` would read as
+ * a release of its own in the file's outline. Every heading in a body is demoted three levels,
+ * capped at six, and a line inside a fenced code block is left alone, because a `#` there is a
+ * comment rather than a heading.
+ */
+function demoteHeadings(string $body): string
+{
+	$lines = explode("\n", $body);
+	$fenced = false;
+
+	foreach ($lines as $i => $line) {
+		if (preg_match('/^(```|~~~)/', $line) === 1) {
+			$fenced = !$fenced;
+
+			continue;
+		}
+
+		if (!$fenced && preg_match('/^(#{1,6})(?=\s|$)(.*)$/', $line, $heading) === 1) {
+			$lines[$i] = str_repeat('#', min(6, strlen($heading[1]) + 3)) . $heading[2];
+		}
+	}
+
+	return implode("\n", $lines);
+}
+
 function render(array $releases): string
 {
 	$out = <<<'MD'
@@ -162,7 +190,7 @@ MD;
 			$out .= sprintf("`%s` · %s\n", $commit['hash'], $commit['date']);
 
 			$body = preg_replace('/\n?Co-Authored-By:.*$/s', '', $commit['body']) ?? '';
-			$body = trim($body);
+			$body = demoteHeadings(trim($body));
 
 			if ($body !== '') {
 				$out .= "\n" . $body . "\n";

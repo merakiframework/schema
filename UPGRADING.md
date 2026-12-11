@@ -9,11 +9,16 @@ Read [the one idea behind every change](#the-one-idea-behind-every-change) befor
 Almost every individual change follows from it, and the tables are much shorter if you already
 know why.
 
+This guide goes from `1.14.0` to `2.0`. It does not cover moving between the `2.0` pre-releases.
+
 ### Before you start
 
+- **`1.x` should not be used.** It is no longer maintained, and two of its known defects —
+  [B7](docs/LIMITATIONS.md#b7) and [B9](docs/LIMITATIONS.md#b9), which leak one request's data
+  into another's — are fixed only by the redesign in `2.0`.
 - **PHP 8.5 is required.** `2.0` uses clone-with and property hooks; there is no 8.4 fallback.
-- **`meraki/schema-html` is not migrated yet** and does not work against `2.0.0-alpha.3`. If you
-  depend on it, stay on `1.14.0` until it is tagged.
+- **`meraki/schema-html` 2.0 follows this release.** Its earlier releases work only with this
+  library's `1.x`, so upgrade the two together.
 - **`meraki/schema-json` is replaced by the core.** `json_encode($schema)` writes a document and
   `Json\Reader` reads one back — see [Writing a schema down](#writing-a-schema-down).
 - **Stored `1.x` documents do not load as they are.** This is a data break as well as an API one;
@@ -64,36 +69,21 @@ On `Duration` it *widens* past the default, which is worth knowing: an unconfigu
 steps by the minute and refuses `PT30S`. That is the end of a dial which already turned both
 ways — `inIncrementsOf('PT1S')` admits `PT30S` just as surely — rather than a new exception to
 "configuration narrows".
-### A field name identifies exactly, and collides case-insensitively
 
-Two jobs that used to be one method, split — and the split is a breaking change in both
-directions.
+### Field names collide case-insensitively
+
+`Property\Name` is now `FieldName`. It answers two questions, and they differ:
 
 ```php
-// before: equals() folded case, and nothing else honoured that
-(new FieldName('email'))->equals(new FieldName('Email'));      // true
-
-// now
-(new FieldName('email'))->equals(new FieldName('Email'));      // false  — exact
-(new FieldName('email'))->collidesWith(new FieldName('Email')); // true  — the old behaviour
+(new FieldName('email'))->equals(new FieldName('Email'));       // false — a name identifies exactly
+(new FieldName('email'))->collidesWith(new FieldName('Email')); // true  — two names that cannot coexist
 ```
 
-**`FieldName::equals()` is now an exact string comparison.** It had to be, because every lookup
-around it already was: `SchemaValidationResult::forField()`, `Rule\Application::forField()`,
-`Collection\Item::forField()` and the outcome keying all compare the raw string. `equals()`
-answering `true` where those answered "not found" is what made `thenIgnore('Detail')` against a
-field named `detail` accept at authoring time and then silently never apply — the dead-rule
-failure this library spends most of its guards preventing.
+Every lookup is exact: `SchemaValidationResult::forField()`, `Rule\Application::forField()`,
+`Collection\Item::forField()` and a rule's outcomes all compare the name as written. **`Field\Set::add()` and a `Collection` template
+refuse a case-insensitive collision**, with `DuplicateFieldName`. A schema holding both `email`
+and `Email` is a schema whose author has made a mistake, so it is refused where it is built.
 
-**`Field\Set::add()` and a `Collection` template now refuse a case-insensitive collision**, using
-the new `collidesWith()`. That is where the old folding went, and it is the half that was worth
-keeping: a schema holding both `email` and `Email` is a schema whose author has made a mistake.
-
-**What breaks.** A template or schema that builds today with two names differing only in case
-now throws `DuplicateFieldName` at `add()`. Previously it built, and then threw on *every
-request* instead — so this is the same defect reported somewhere you can act on it. If you are
-calling `FieldName::equals()` directly and relying on it folding case, switch that call to
-`collidesWith()`.
 ### `Facade` is now `Definition`
 
 A straight rename of the class you build a schema with. No alias is shipped.
@@ -199,8 +189,7 @@ What follows from it, if you read results:
   which. Two lists with the same rows under the same names are equal.
 
 If you render forms, the input names change with it: `attendees[0][name]` becomes
-`attendees[first][name]`. `meraki/schema-html` has to generate those names, which is part of its own
-migration.
+`attendees[first][name]`. `meraki/schema-html` 2.0 generates those names.
 
 ### Supplying a request
 
@@ -253,6 +242,10 @@ The bare `get()` lookups are all named for what they look up now:
 | — | `$item->forField('sku')` | one field of a collection item |
 | `$field->constraints->get('minLength')` | `$field->constraints->named(Text\Check::MinLength)` | the constraint *definition* |
 
+Each field names what it checks with an enum of its own — `Text\Check`, `Money\Check` — whose
+case's value is the name a verdict is reported under, and the key a language pack words it by.
+`forConstraint()` and `named()` also take the name as a string.
+
 On a `ResolvedField`:
 
 - **`given`** is exactly what was submitted, unchanged. Redraw a rejected form from this — showing
@@ -272,36 +265,30 @@ On a `ResolvedField`:
 
 ### Wording arrives with the request, not with the schema
 
-The `messages:` constructor argument is gone. Hand the provider to `validate()` instead:
+Validation messages are part of the core in `2.0`, as installable language packs: MessageFormat 2
+data with no code in them, such as `meraki/schema-language-english`. Hand a provider and a locale
+to `validate()`:
 
 ```php
-// alpha.2
-$schema = new Facade('signup', messages: $provider);
-$result = $schema->validate($data, locale: 'en-AU');
-
-// now
 $schema = new Definition('Australia/Sydney', 'signup');
 $result = $schema->validate($data, locale: 'en-AU', messages: $provider);
 ```
 
-`Facade::$messages` is gone with it. The locale always worked this way and the provider did not,
-which made wording half a property of the definition: a schema built in a service container was
-stuck with that container's pack, serialising a schema dropped the provider silently, and
-swapping the wording for one caller meant rebuilding the schema. Nothing about wording was ever
-a fact about a *definition* — the same data passes or fails identically in every language.
+Neither belongs to the schema. The same data passes or fails identically in every language, so
+wording is never a fact about a *definition*: one built in a service container would otherwise be
+stuck with that container's pack, and swapping the wording for one caller would mean rebuilding
+it. `resolve()` takes neither, because it reaches no verdict and only a failure has anything to
+say.
 
-`resolve()` takes neither, because it reaches no verdict and only a failure has anything to say.
+With no provider, an unsupported tag or no tag at all, every verdict is exactly as it would be
+otherwise and every message set is empty. See [docs/MESSAGES.md](docs/MESSAGES.md).
 
-Everything else is unchanged: no provider, an unsupported tag, or no tag at all still leaves
-every verdict exactly as it was and every message set empty.
+### A value with parts is one record, and whole or incomplete
 
-### Half a value is incomplete
-
-A value made of parts is either whole or not there yet. Money with no amount, a card with no
-number, a phone number or an address with no country used to pass the shape and fail a
-`*Required` constraint. The field's other constraints were then asked about half a value, and
-anything reading `$result->value` had to check whether it had an amount. Now the shape is
-`incomplete` and names the missing parts. Nothing else is judged until they arrive.
+`Money`, `CreditCard`, `PhoneNumber`, `Address` and `File` each take one object, with a key for
+each part, and parse it into a value object of their own. A value is either whole or not there
+yet: when a part it cannot be without is missing, the shape is `incomplete` and names the part,
+and nothing else is judged until it arrives.
 
 ```php
 $price = $schema->validate((object) ['price' => (object) ['currency' => 'AUD']])->forField('price');
@@ -312,35 +299,42 @@ $price->violations;           // [Violation(Money\Check::AmountRequired)], worde
 $price->value;                // null
 ```
 
-| Field | Parts it cannot be without |
-| --- | --- |
-| `Money` | `currency`, `amount` |
-| `CreditCard` | `number`, `expiry` |
-| `PhoneNumber` | `number`, `country` |
-| `Address` | `country` |
-
-Before 2.0 these fields reported a missing part as unreadable, without naming it. A form could not
-tell "you left the amount out" from "the amount is gibberish", and could not mark anything.
-
-**The required checks for these parts are not constraints any more.** `amountRequired`,
-`currencyRequired`, `numberRequired`, `expiryRequired` and `countryRequired` keep their names
-and their `Check` cases. They are now reported among the shape's violations, so
-`forConstraint('amountRequired')` returns `null`. Read `$result->violations` instead: the shape's
-violations first, then each failed constraint, each one a `Field\Violation` with `code`, `name`,
-`part` and `bound`. A part the author made required, such as an address's locality or a card's
-name, still fails its own constraint, because the value is whole without it.
+| Field | Parts | It cannot be without |
+| --- | --- | --- |
+| `Money` | `currency`, `amount` | both |
+| `CreditCard` | `number`, `expiry`, `name`, `security_code` | `number`, `expiry` |
+| `PhoneNumber` | `number`, `country` | both |
+| `Address` | `street`, `dependent_locality`, `locality`, `subdivision`, `postal_code`, `country` | `country` |
+| `File` | `name`, `type`, `size` | — |
 
 | | Is |
 | --- | --- |
 | A missing part the value cannot be without, optional field or not | `incomplete`, naming the part. Something was sent. |
-| A part sent and holding nothing, `''` | `unreadable`, as before. `''` was a decision somebody made. |
-| A part sent that cannot be read, `'Zorbia'` for a country | `unreadable`, as before, even if another part is missing too |
+| A part sent and holding nothing, `''` | `unreadable`. `''` was a decision somebody made. |
+| A part sent that cannot be read, `'Zorbia'` for a country | `unreadable`, even if another part is missing too |
 | A phone number with no country | `incomplete`, naming only the country. The number is read once there is a country to read it in. |
-| A record with nothing in it | missing, or skipped when optional, as before |
+| A record with nothing in it, `{}` or every part `null` | missing, or skipped when optional — the same as `null` |
 
-**A default or a prefill must be a whole value.** A default with a part missing is refused
-where it is written, with `InvalidDefault`. A prefill with a part missing makes the field
-incomplete, even when it is trusted.
+**A card's name and security code are optional.** `1.x` required both, and called the name
+`holder`. Say so if your cards need them:
+
+```php
+$card = $schema->createCreditCardField('card')
+    ->makePartRequired(CreditCard\Part::Name)
+    ->makePartRequired(CreditCard\Part::SecurityCode);
+```
+
+**The required checks for the parts a value cannot be without are not constraints.**
+`amountRequired`, `currencyRequired`, `numberRequired`, `expiryRequired` and `countryRequired`
+are reported among the shape's violations, so `forConstraint('amountRequired')` returns `null`.
+Read `$result->violations` instead: the shape's violations first, then each failed constraint,
+each one a `Field\Violation` with `code`, `name`, `part` and `bound`. A part the author made
+required, such as an address's locality or a card's name, fails its own constraint, because the
+value is whole without it.
+
+**A default or a prefill must be a whole value.** A default with a part missing, or with none at
+all, is refused where it is written, with `InvalidDefault`. A prefill with a part missing makes
+the field incomplete, even when it is trusted.
 
 **A rule cannot expect half a value.** `equals()` with half an address as its expectation is
 refused where the rule is added, with `InvalidRule`. A rule about one part still reads that part
@@ -354,73 +348,24 @@ field's `Field\Input`, such as a `Money\Input` with `currency`, `amount`, `missi
 
 **A value is built from its parts, and those it cannot be without are not nullable.**
 `$money->amount` is a `BigDecimal`, `$card->number` a string, `$address->countryCode` a string.
-Code that checked them for `null` can stop.
+Build one with `Money\Value::of('AUD', '10.00')`, `CreditCard\Value::of($number, '2027-01')`,
+`PhoneNumber\Value::of('0411 222 333', 'AU')` or `Address\Value::of('AU', street: …, locality: …)`,
+or read a submitted record yourself with `Money\Input::from($record)->value`, which is `null`
+until the value is whole.
 
-| Was | Is |
-| --- | --- |
-| `new Money\Value((object) ['currency' => 'AUD', 'amount' => '10.00'])` | `Money\Value::of('AUD', '10.00')`, or `new Money\Value('AUD', BigDecimal::of('10.00'))` |
-| `CreditCard\Value::of(number: $n, expiry: '2027-01')` | `CreditCard\Value::of($n, '2027-01')`; the number and the expiry are no longer optional |
-| `new PhoneNumber\Value($record)` | `PhoneNumber\Value::of('0411 222 333', 'AU')` |
-| `Address\Value::of(street: …, locality: …, country: 'AU')` | `Address\Value::of('AU', street: …, locality: …)`; the country comes first and is required |
-| reading a submitted record yourself, `new Money\Value($record)` | `Money\Input::from($record)->value`, `null` until it is whole |
+**A `File` part missing is unreadable, not incomplete.** Its `name`, `type` and `size` are one
+upload's metadata, filled in by whatever received the upload rather than typed into three boxes.
 
-**`CreditCard::expiryFormat` is gone.** An expiry that was given and cannot be read is a shape
-failure, the same way a bad amount is on `Money`. A message pack with wording for
-`expiryFormat` keeps working, because an unused key is not an error, but nothing will read it.
-
-**`File` is unchanged.** Its `name`, `type` and `size` are one upload's metadata, filled in by
-whatever received the upload rather than typed into three boxes, so a part missing there is
-still unreadable.
-
-**If you implement `Message\Translator`,** rename `forConstraint(Field, ConstraintValidationResult)`
-to `forViolation(Field, Field\Violation)`. `Violation::from($verdict)` turns a failed constraint
-into one. `Message\Set` asks for the shape's violations by part, so it does not call `forShape()`
-for an incomplete value.
-
-**If you wrote a field whose value has parts** that can be half there, its `parse()` may return a
-`Field\Input` instead of the value; see [EXTENDING.md](docs/EXTENDING.md).
-
-**A resolution document** writes the shape `incomplete`, and adds `missingParts` to that entry,
-such as `["amount"]`. `resolution-v1.json` allows both.
-
-**Language packs** need no new keys. The required checks above are worded under the names they
-always had.
-
-### An unrecognised subdivision is reported, not refused
-
-The same part behaved three ways depending on the country. Absent gave `subdivisionRequired`;
-unrecognised in a country that merely *uses* one (Ireland) gave `knownSubdivision`; unrecognised
-in a country that *requires* one (Australia, China) made the whole address unreadable.
-
-Now the middle two are one: an unrecognised subdivision is kept as submitted and
-`knownSubdivision` reports it, whichever kind of country it is.
-
-```php
-// AU with subdivision 'ZZ'
-// before — shape unreadable: "That is not a valid address."
-// now    — knownSubdivision fails: "That is not a state we recognise for the country you chose."
-```
-
-For China and Colombia, whose subdivisions carry their own postcode patterns, the postcode is
-still judged — it falls back to the country's own pattern — so a bad state no longer hides a
-bad postcode.
-
-`Address\Value::$subdivision` therefore holds the ISO 3166-2 code when the subdivision resolved
-and the submitted text when it did not. It already behaved that way for Ireland; it is now
-consistent. Rules written against a part are unaffected, because the expectation is
-canonicalised through the same resolver as the stored value.
 ### A record raises on a key it does not declare
 
 **This is the change most likely to break a working port, so read it even if you skip the rest.**
 
 Every record-shaped field now raises `Exception\BrokenInputContract` when the record carries a key
-its value does not declare. `validate()` and `resolve()` stop. Previously `Address` reported this
-as an unreadable value and the other four silently dropped the key.
+its value does not declare. `validate()` and `resolve()` stop.
 
 ```php
 $schema->validate((object) ['price' => (object) ['currency' => 'AUD', 'ammount' => '15.00']]);
-// alpha.2 — amountRequired fails: "enter an amount"
-// now     — Exception\BrokenInputContract
+// Exception\BrokenInputContract — not "enter an amount"
 ```
 
 Keys are vocabulary rather than data. Something always maps a payload onto them, so a stray key is
@@ -446,9 +391,8 @@ Catch it at your boundary and answer in your own protocol: a 500 for your own ma
 naming `$broken->unknownKeys` for a client of a public API, a dead letter for a queue.
 
 **The likely breakages**, in order: a payload forwarded from a decoded body; a payload built from a
-wider internal record; and a part renamed in 2.0 that a port still sends — `line1`,
-`administrative_area`, and now `e164` and `local_part`, which stopped being parts in this same
-release.
+wider internal record; and a part renamed in 2.0 that a port still sends, such as `line1`,
+`administrative_area` or a card's `holder`.
 
 **`File` no longer accepts a `$_FILES` entry.** It takes `name`, `type` and `size`. PHP's
 `tmp_name`, `error` and `full_path` describe how one language's web SAPI received an upload rather
@@ -468,244 +412,6 @@ $schema->validate((object) ['resume' => (object) [
 an ordinary unreadable value, reported as a verdict and rendered from a message pack. The line is
 which keys, not what is in them — only the first can be attributed to the builder without knowing
 the protocol.
-
-### A value reports the parts it is submitted with
-
-| | parts before | parts now |
-| --- | --- | --- |
-| `EmailAddress` | `local_part`, `domain` | **none** — it no longer implements `HasParts` |
-| `PhoneNumber` | `country`, `e164` | `number`, `country` |
-
-Both were reporting a *reading* of the value rather than its inputs. An email address is one box
-on a form; `#/fields/email/value/domain` stops resolving, and the field's messages move from a
-`PartedSet` to a `FlatSet`. `$value->localPart` and `$value->domain` are unchanged, and a rule
-about a domain was always written as `matches('/@example\.test$/')` rather than through a part.
-
-E.164 was never submitted either. `#/fields/phone/value/e164` stops resolving and
-`Value::toE164()` is where it lives; in exchange, `#/fields/phone/value/number` now resolves and
-`forPart(PhoneNumber\Part::Number)` no longer raises on the one part a form definitely renders.
-
-`Api\StructuredTypeTest` holds the rule both ways, so the next value that reports a derived
-reading fails there rather than in a port.
-
-### A part is named by its case
-
-Each value with parts names them with one string-backed enum: `Address\Part`, `Money\Part`,
-`PhoneNumber\Part`, `CreditCard\Part` and `File\Part`. Code that named a part with a string names it
-with the case, so an IDE completes it and a misspelling does not compile. The case's value is the old
-string, so submitted records, documents and language packs do not change.
-
-| Was | Is |
-| --- | --- |
-| `ValueScope::of('billing', 'country')`, `PartScope::of('billing', 'country')` | `ValueScope::of('billing', Address\Part::Country)`, likewise `PartScope::of()` |
-| `$constraint->part === 'postal_code'` | `$constraint->part === Address\Part::PostalCode` |
-| `$messages->forPart('postal_code')` | `$messages->forPart(Address\Part::PostalCode)` |
-| `$messages->parts` lists names | it lists cases; `$part->value` is the name |
-| `HasParts::partNames()`, `HasParts::listParts()` | `HasParts::partType()` returns the enum; `Part::names()` and `$part->isList()` |
-| `canonicalPartValue(string $part, …)` | `canonicalPartValue(Field\Part $part, …)` |
-
-A path still names a part as text, `Scope::parse('#/fields/billing/value/country')`, because that is
-how a document stores a rule. A misspelt one is refused where the rule is added, as before.
-
-### A rule's change to a map is merged by entry
-
-Two rules that set different entries of one map now both apply. Before, a rule stored the whole
-map, so the later one put the other's entry back as authored:
-
-```php
-$deposit = $schema->createMoneyField('deposit', ['AUD' => 2, 'USD' => 2])->minAmountOf('AUD', '10.00');
-
-$schema->addRules(
-    $tier->when()->equals('gold')->then($deposit->minAmountOf('AUD', '20.00')),
-    $vip->when()->equals(true)->then($deposit->minAmountOf('USD', '30.00')),
-);
-// Gold and VIP: at least 20 AUD or 30 USD. It used to be 10 AUD or 30 USD.
-```
-
-| | before | now |
-| --- | --- | --- |
-| `$applied->outcome->changes['minAmounts']` | the whole map | a `Rule\Outcome\MergePatch`: `$patch->set` and `$patch->removed` |
-| a change to a map in a document | the whole map | a JSON Merge Patch (RFC 7386): the entries changed, `null` for one taken out |
-| a change to a list, such as `allowedCountries` | the whole list | unchanged: the whole list, and the later rule's list wins |
-
-A map is any array property keyed by name. That is read from the property's value, not declared,
-so a field type of your own gets the same behaviour.
-
-**Re-save a document written by `2.0.0-alpha.3` or earlier if a rule in it changes
-`allowedCurrencies`.** That change used to replace the whole map, and now adds to it. One
-written then also lost the field's minimum and maximum amounts when it was read back, so the
-rule applied differently from the one you wrote.
-
-### Each part is required, optional or ignored
-
-A part of an address or a card is required, optional or ignored, the way a field is
-([REQUIRED-OPTIONAL-IGNORED.md](docs/REQUIRED-OPTIONAL-IGNORED.md#parts-of-a-value)). An ignored
-part is thrown away before the value is read, so it is judged on nothing, even when it could not
-have been read.
-
-```php
-$home = $schema->createAddressField('home', ['AU'])
-    ->makePartOptional(Address\Part::DependentLocality);   // Lake Macquarie, which AU has no place for
-
-$card = $schema->createCreditCardField('card')
-    ->makePartRequired(CreditCard\Part::SecurityCode);
-
-$home->presenceOf(Address\Part::PostalCode);              // Presence::Required, from Australia
-```
-
-| | before | now |
-| --- | --- | --- |
-| an address part the country has no place for | failed: `localityUsed`, `dependentLocalityUsed`, `subdivisionUsed`, `postalCodeUsed` | ignored: thrown away and judged on nothing. The four constraints are gone. |
-| a part the country has a place for and does not require | accepted | optional: the same |
-| asking for a part the country does not have | impossible | `makePartOptional()` or `makePartRequired()`, for every country or, in a rule on the address's country, for one |
-| a card's name | required | **optional**. `makePartRequired(CreditCard\Part::Name)` for the old behaviour. |
-| a card's security code | optional | optional, and can now be required (`securityCodeRequired`) or ignored |
-| the country, a card's number and expiry | required | required, and refused by all three withers |
-
-**If your cards need a name, say so.** `nameRequired` now fails only when the author made the
-name required, so a form that relied on it lets a card through without one.
-
-A resolution entry for a field with parts says how present each one is on that request, under
-`parts`: `"postal_code": "required"`, or `null` while it waits on a country nobody has picked. A
-definition writes what the author said under `partPresence`, and a rule's change to it is a JSON
-Merge Patch of the parts it names, like any other map.
-
-**If you wrote a `Field\Part` enum, give it `isEssential()`.** It says whether the value is that
-kind of value at all without the part, which makes the part always required.
-
-**Language packs** drop `localityUsed`, `dependentLocalityUsed`, `subdivisionUsed` and
-`postalCodeUsed`, and gain `dependentLocalityRequired` and `securityCodeRequired`.
-
-### A rule about an amount, an expiry or a size compares it as one
-
-A rule about money's amount, a card's expiry or a file's size was accepted and never held, because
-the part was a bare `BigDecimal`, `LocalDate` or `int` and the rule compared it with what was
-written. Each is now handed to a rule as a type that knows its own equality and order, and the
-rule's expectation is read into the same type:
-
-```php
-$schema->when(PartScope::of('price', Money\Part::Amount))->isAtLeast(10);        // 12.50 holds now
-$schema->when(PartScope::of('card', CreditCard\Part::Expiry))->equals('2026-09');  // the month's last day
-$schema->when(PartScope::of('upload', File\Part::Size))->isAtMost(1048576);
-```
-
-| Was | Is |
-| --- | --- |
-| `$money->parts()['amount']` is a `BigDecimal` | a `Money\Amount` |
-| `$card->parts()['expiry']` is a `LocalDate` | a `CreditCard\Expiry` |
-| `$file->parts()['size']` is an `int` | a `File\Size` |
-
-The value's own properties are unchanged: `$money->amount`, `$card->expiry` and `$file->size`
-still hold a `BigDecimal`, a `LocalDate` and an `int`. A document writes each part as it did.
-
-**Two rules that could never fire are now refused where they are added**, with `InvalidRule`:
-
-- `isAtLeast()`, `isAtMost()`, `isGreaterThan()`, `isLessThan()` or `isBetween()` of a part with
-  no order. Only the three above have one: a currency, a postcode or a name is text. Such a rule
-  used to be accepted and never hold.
-- An expectation an ordered part could never hold: `isAtLeast('ten')` of an amount,
-  `equals('2026-13')` of an expiry.
-
-**If you wrote a `Field\Part` enum, give it `orderedAs()`.** Return `null` unless the part has an
-order; if it does, return a class implementing `Field\OrderedPart`, and hand that type from your
-value's `parts()`.
-
-### A record with nothing in it was not submitted
-
-`{}`, or a record whose every part is `null`, now says what `null` says. A JSON client that sends
-an untouched address either way used to get "this is not an address" where it should have got
-"this is required", an optional field failed for being left alone, and a prefill or default lost
-to it.
-
-| Sent for a money field | Was | Is |
-| --- | --- | --- |
-| `{}` or `{currency: null, amount: null}`, required | unreadable | missing |
-| the same, optional | unreadable, so the field failed | skipped, so it passes |
-| the same, with a prefill | the prefill lost | the prefill stands in, and a rule sees it |
-| `{currency: 'AUD', amount: ''}` | unreadable | unchanged — `''` was sent |
-
-The result still echoes what was sent as `$given`. Only a value made of parts is affected; `{}`
-sent to a text field is unreadable, as before.
-
-**A default with no part in it is refused** where it is written, with `InvalidDefault`: it would
-stand in for nothing with nothing.
-
-**If you implement `Field` directly,** add `treatsAsAbsent(mixed $given): bool`. A field that uses
-`Field\Definition` has it already.
-
-### A constraint is named by a case of its field's enum
-
-Every field names what it checks with an enum of its own, implementing `Field\Check`, the way it
-names its parts. The case's value is the name a verdict was always reported under, so a language
-pack, a resolution document and a stored rule see no change; code naming a constraint gets
-completion, and a misspelling no longer reads as a check the field does not make.
-
-```php
-$resolved->forConstraint(Text\Check::MinLength);      // was forConstraint('minLength'), which still works
-$field->constraints->named(Money\Check::MinAmount);
-$verdict->code;                                       // Money\Check::MinAmount; $verdict->name is 'minAmount'
-```
-
-A case is matched by identity: `Password\Check::MinLength` finds nothing on a text field, where
-`'minLength'` would.
-
-**If you wrote a field,** give it a `Check` enum and build each constraint from a case. The part a
-check concerns moves from the constraint to the case, so `Constraint` loses its `part` argument:
-
-| Was | Is |
-| --- | --- |
-| `new Constraint('isbn13', $check, $bound)` | `new Constraint(Isbn\Check::Isbn13, $check, $bound)` |
-| `new Constraint('postcode', $check, $bound, Part::PostalCode, $boundFor)` | `new Constraint(Check::Postcode, $check, $bound, $boundFor)`, with `Check::Postcode->part()` returning `Part::PostalCode` |
-| `ConstraintValidationResult::fail('isbn13', $part, $bound)` | `ConstraintValidationResult::fail(Isbn\Check::Isbn13, $bound)` |
-
-### A language pack names a kind as the documents do
-
-A key's kind segment is the field's type as a definition document writes it, not its PHP class
-name. The keys a pack may define are now part of the format: meraki/schema-spec lists them in
-`language-pack-v1.json`, and this library is held to that list.
-
-| Was | Is |
-| --- | --- |
-| `kind.EmailAddress = email address` | `kind.email-address = email address` |
-| `Password.minLength = …` | `password.minLength = …` |
-| `CreditCard.number.numberChecksum = …` | `credit-card.number.numberChecksum = …` |
-| `Money.shape.unreadable = …` | `money.shape.unreadable = …` |
-
-Generic keys — `minLength`, `shape.missing`, `part.postal_code`, `list.separator` — are unchanged.
-`vendor/bin/schema-lang validate .` names every key a pack still writes the old way, and
-`schema-lang keys` prints the new set.
-
-A complete pack now has its own `list.separator`, `list.lastSeparator`, `bound.true` and
-`bound.false`. A pack without them renders as before, with English fallbacks, but
-`schema-lang missing` reports them and `schema-lang validate . --strict` refuses the pack, as the
-format's `check-language-pack --strict` does.
-
-A field you wrote is named by the same rule: its class's short name, kebab-cased, so `Isbn.isbn13`
-becomes `isbn.isbn13` and `App\Field\TaxFileNumber` is `tax-file-number`. `Field\Kind::of($field)`
-says what yours is called. A `Field\MalformedValue` message names the kind the same way:
-`email-address: …`, where it said `EmailAddress: …`.
-
-Why: a pack is written by translators who never read this library's source, and was the one place
-a PHP class name leaked into anything another implementation reads. A UI drawing a resolution
-already has `credit-card`; now it builds a key from it without a table of class names.
-
-### The definition format is named `definition-v1.json`
-
-meraki/schema-spec names each format for the document it validates. So the definition format,
-first published as `v1.json`, is now `definition-v1.json`, beside `resolution-v1.json` and
-`language-pack-v1.json`. A document now names it in `$schema`:
-
-| Was | Is |
-| --- | --- |
-| `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/v1.json"` | `"$schema": "https://raw.githubusercontent.com/merakiframework/schema-spec/main/definition-v1.json"` |
-
-Nothing needs converting. schema-spec keeps `v1.json` as an alias of the new file, and it is the
-same edition: `Json\Reader` reads a document naming either one. `Json\Version::named($url)` finds
-the edition under either name, where `Version::tryFrom()` knows only the current one.
-
-Fingerprints change once, because `$schema` is part of the hashed document. A UI that stored a
-document written by an earlier alpha, and hashes it to match a resolution, should store it again as
-`json_encode($schema)` writes it now.
 
 ### Rules
 
@@ -764,6 +470,7 @@ believed a rule was producing.
 | `Field::traverse()`, `Facade::traverse()`, `ScopeTarget` | Path resolution moved to `ScopeResolver`. |
 | `Field::rename()` | Removed. Name a field when you create it. |
 | Presets (`Password::strong()` and friends) | Never built. Write the calls you mean. |
+| A field type of your own | Rewrite it against [docs/EXTENDING.md](docs/EXTENDING.md): it extends `AtomicField`, names its constraints with a `Check` enum and, if its value has parts, those with a `Part` enum. |
 
 [docs/API.md](docs/API.md) has the full per-field surface — configuration methods, constraint
 names and value type for all nineteen fields — and is the reference to check a specific call
@@ -783,11 +490,14 @@ added, so expect data you previously accepted to be rejected:
   cannot be read, and treating it as absent let whitespace satisfy a requiredness check.
 - A post-office box on the second line of a field that asked for somewhere visitable. The
   pattern read the first line only.
-- A part the submitted country's format has no place for — a state for a country with none.
 - A street of more than three lines. Every one of the 206 countries uses exactly three.
-- An unrecognised country, and an unrecognised subdivision where the country requires one.
-  Both are now *unreadable* rather than silently unvalidated: spelling a country in ISO 3166-1
-  alpha-3 used to turn off postcode and subdivision checking altogether.
+- An unrecognised country, which is now *unreadable*, and an unrecognised subdivision, which
+  now fails `knownSubdivision`. Neither goes silently unvalidated: spelling a country in
+  ISO 3166-1 alpha-3 used to turn off postcode and subdivision checking altogether.
+
+**What is still accepted, but no longer kept.** A part the submitted country's format has no
+place for — a state for a country with none — is ignored: thrown away and judged on nothing, so
+it does not reach the value.
 
 **The API.**
 
@@ -805,7 +515,7 @@ added, so expect data you previously accepted to be rejected:
 | Was | Now |
 | --- | --- |
 | `line1`, `line2` | One part, `street`, holding a **list of strings**. This is what WHATWG's `street-address` token describes, and a list rather than delimited text because nothing here normalises — a separator would have to be either CRLF or LF, and HTML and JSON disagree. |
-| `administrative_area` | `subdivision`, holding the **full ISO 3166-2 code**: `AU-QLD`, not `QLD`. `QLD`, `qld`, `AU-QLD` and `Queensland` are all accepted and all stored the same way. |
+| `administrative_area` | `subdivision`, holding the **full ISO 3166-2 code**: `AU-QLD`, not `QLD`. `QLD`, `qld`, `AU-QLD` and `Queensland` are all accepted and all stored the same way. One that is not recognised is kept as submitted, and `knownSubdivision` fails. |
 | `organization` | Removed. It identifies who is at a place rather than the place, which is why `givenName` and `familyName` were already absent. |
 
 A key that is not a part is now refused by name. That is deliberate: a caller still sending
@@ -814,11 +524,12 @@ required", which names the symptom and hides the stale key.
 
 **Constraints.** `specific` → `streetRequired`, `line1Visitable` → `streetVisitable`,
 `administrativeArea` → `knownSubdivision`. New: `streetLineLimit`, `dependentLocalityRequired`,
-`localityRequired`, `subdivisionRequired` and `postalCodeRequired`. A part the submitted country
-has no place for is ignored rather than failed: see
-[Each part is required, optional or ignored](#each-part-is-required-optional-or-ignored). The
-generated message-key list changes with them — `vendor/bin/schema-lang keys` prints the new set,
-and your `.mfr` packs need updating. None are bundled here.
+`localityRequired`, `subdivisionRequired` and `postalCodeRequired`.
+
+**Each part is required, optional or ignored**, the way a field is. The country decides by
+default; `makePartOptional()` and `makePartRequired()` ask for a part anyway, for every country
+or, in a rule on the address's country, for one. See
+[REQUIRED-OPTIONAL-IGNORED.md](docs/REQUIRED-OPTIONAL-IGNORED.md#parts-of-a-value).
 
 **Migrating stored addresses.** Three of these change persisted values, not just calls:
 
@@ -965,11 +676,11 @@ replaces that mapping. It is defined by `resolution-v1.json` in
 - **Every public property of a field is now wire format.** `ScopeResolver` addresses any public
   property, so `#/fields/username/minLength` is a legitimate stored target. That also means
   renaming a property is a breaking change for anyone holding stored rules.
-- **The scope string format is not frozen.** A scope reaches a field, one of its public
-  properties, one *part* of a structured value (`#/fields/addr/value/country`), or a named row of a
-  collection (`#/fields/attendees/value/alice/email/value`) — but not a part *of* a part. Widening
-  that is additive, so existing scope strings keep their meaning; see
-  [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- **The scope string format is frozen.** A scope reaches a field, one of its public properties,
+  one *part* of a structured value (`#/fields/addr/value/country`), or a named row of a collection
+  (`#/fields/attendees/value/alice/email/value`) — but not a part *of* a part. Reaching further
+  would be an addition in a minor release, and every scope string valid in `2.0` keeps its
+  meaning; see [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### What did not change
 
