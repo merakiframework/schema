@@ -10,6 +10,26 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### A complete pack has its own words for a list and for yes and no
+
+`00343e72` · 2026-12-09
+
+meraki/schema-spec at 4491e78 requires list.separator,
+list.lastSeparator, bound.true and bound.false in completePack. They
+have fallbacks, so a pack without them still renders, but the fallbacks
+are English: ", " and " or " in a German list, "true" in a French
+sentence. That is a gap even though nothing is blank.
+
+PackValidator now wants them too, so `schema-lang missing` reports them
+and `schema-lang validate . --strict` refuses a pack without them, the
+same verdict as `check-language-pack . --strict`. With the lock moved to
+4491e78, FormatCheckerAgreementTest failed on coverage until this
+change; it is what keeps the two lists together.
+
+MESSAGES.md says what complete means and names
+`check-language-pack --keys`. UPGRADING.md notes the four words in the
+language pack section.
+
 ### This library and the format's checker agree on every pack
 
 `b5a620c5` · 2026-12-09
