@@ -4,19 +4,19 @@
 [![Packagist](https://img.shields.io/packagist/v/meraki/schema)](https://packagist.org/packages/meraki/schema)
 [![License](https://img.shields.io/packagist/l/meraki/schema)](LICENSE)
 
-> ### `2.0` is in alpha
+> ### `2.0` is a breaking rewrite of `1.x`
 >
-> `main` is tagged `2.0.0-alpha.3`. It is a **breaking rewrite** of `1.x`: fields are immutable,
-> input is objects rather than arrays, and every field parses to a value object.
-> [UPGRADING.md](UPGRADING.md) is the migration guide.
+> Fields are immutable, input is objects rather than arrays, and every field parses to a value
+> object. [UPGRADING.md](UPGRADING.md) is the migration guide. **`1.x` should not be used**: it is
+> no longer maintained, and only `2.0` fixes its known defects
+> ([docs/LIMITATIONS.md](docs/LIMITATIONS.md)).
 >
-> **`meraki/schema-html` is not migrated yet** and does not work against this tag; if you depend
-> on it, stay on `1.14.0`, which is the last stable `1.x` release. `meraki/schema-json` is not
-> needed any more: writing a schema as JSON and reading it back is part of the core in 2.0.
+> **`meraki/schema-html` 2.0 follows this release**; its earlier releases work only with `1.x`.
+> `meraki/schema-json` is not needed any more: writing a schema as JSON and reading it back is
+> part of the core in 2.0.
 >
-> The public API is otherwise settled; the scope string format is the one part deliberately left
-> unfrozen ([docs/LIMITATIONS.md](docs/LIMITATIONS.md)). See [CHANGELOG.md](CHANGELOG.md) and
-> [docs/ROADMAP.md](docs/ROADMAP.md).
+> The public API is frozen, the scope string format included. See [CHANGELOG.md](CHANGELOG.md)
+> and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Define a form **once** — its fields, their constraints, and the rules that wire them together —
 and validate input against that description. The core knows nothing about HTTP or HTML. It writes
@@ -69,7 +69,7 @@ PHP 8.5+.
 ## Installation
 
 ```bash
-composer require meraki/schema
+composer require meraki/schema:^2.0
 ```
 
 ## A first schema
@@ -173,7 +173,7 @@ composer require meraki/schema-language-english
 ```
 
 The pack is versioned by the format it is written to — `language-pack-v1.json` in
-meraki/schema-spec — not by this library, so it has stable releases while 2.0 is still in alpha.
+meraki/schema-spec — not by this library, so its version numbers do not follow this library's.
 
 ```php
 use Meraki\Schema\Message\Mf2\Mf2Provider;

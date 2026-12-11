@@ -6,7 +6,7 @@ No dates. The ordering is real; the timing is not promised.
 - [The releases](#the-release-ladder)
 - [Architecture: immutable definition + `ResolvedField`](#architecture-immutable-definition--resolvedfield)
 - [Rule authoring in 2.0](#rule-authoring)
-- [API review](API.md) — the per-feature confirmation checklist
+- [The 2.0 API](API.md) — what the API is, and why each part of it is shaped that way
 - [Planned features](#planned-features)
 
 ---
@@ -57,19 +57,24 @@ fix behind a rewrite.
 
 ### `2.0.0` — the redesign
 
-Breaking by construction, so a major version regardless.
+Breaking by construction, so a major version regardless. Every theme below is done.
+
+| Stage | Gate |
+| --- | --- |
+| `2.0.0-rc.1` | Every theme below done. The public API frozen, the scope string format included. Docs accurate, and [UPGRADING.md](../UPGRADING.md) a guide from `1.14.0` alone. `meraki/schema-spec` required at a release rather than `dev-main`. CI green. |
+| `2.0.0` | `meraki/schema-html` green against the release candidate. |
 
 | Theme | What changes |
 | --- | --- |
-| **The seam** | Immutable definition; per-request state moves into [`ResolvedField`](#architecture-immutable-definition--resolvedfield). Fixes B7 and B9 along with the purity and mutation defects. `Field` sheds `input()`, `ignoreInput()`, `acceptInput()`, `prefill()` and its value properties. |
-| **Defaults** | Split in two. An authored constant stays on the definition as `defaultsTo()` and serialises; a per-request value moves to `resolve($submitted, prefilledWith: $known)` and lands on the result. Makes "a serialised schema can never contain user data" true by construction. Fixes [B9](LIMITATIONS.md#b9). |
-| **Real PHP types** | The core takes arrays, lists, objects and scalars; the UI layer converts. `EmailAddress` takes one address; `Field\AtomicMultiValue` and the comma-splitting in `EmailAddress::parseValue()` go — both are `<input type="email" multiple>` leaking into the domain. |
-| **Structured types** | `Composite` is removed. `Address`, `Money` and `CreditCard` become distinct types with their own public API, each taking an object shape and validating it. Dotted constraint names (`addr.postal_code.format`) go with it, so the replacements have to be chosen deliberately — downstream message providers match on them. **`Variant` is removed** — this line said it stayed, on the grounds that a union is a type rather than conditional logic, which is a good argument for a capability nothing was asking for: its only use anywhere was making `Password` and `Passphrase` appear as one field, and those merged into one type. It can come back if a real union turns up; see [API.md](API.md). |
+| **The seam** | *Done.* Immutable definition; per-request state moves into [`ResolvedField`](#architecture-immutable-definition--resolvedfield). Fixes B7 and B9 along with the purity and mutation defects. `Field` sheds `input()`, `ignoreInput()`, `acceptInput()`, `prefill()` and its value properties. |
+| **Defaults** | *Done.* Split in two. An authored constant stays on the definition as `defaultsTo()` and serialises; a per-request value moves to `resolve($submitted, prefilledWith: $known)` and lands on the result. Makes "a serialised schema can never contain user data" true by construction. Fixes [B9](LIMITATIONS.md#b9). |
+| **Real PHP types** | *Done.* The core takes arrays, lists, objects and scalars; the UI layer converts. `EmailAddress` takes one address; `Field\AtomicMultiValue` and the comma-splitting in `EmailAddress::parseValue()` go — both are `<input type="email" multiple>` leaking into the domain. |
+| **Structured types** | *Done.* `Composite` is removed. `Address`, `Money` and `CreditCard` become distinct types with their own public API, each taking an object shape and validating it. Dotted constraint names (`addr.postal_code.format`) go with it, so the replacements have to be chosen deliberately — downstream message providers match on them. **`Variant` is removed** — this line said it stayed, on the grounds that a union is a type rather than conditional logic, which is a good argument for a capability nothing was asking for: its only use anywhere was making `Password` and `Passphrase` appear as one field, and those merged into one type. It can come back if a real union turns up; see [API.md](API.md). |
 | **Scopes** | *Done.* Typed and immutable; resolution moved out of the field classes into `ScopeResolver`. `ScopeTarget` and `traverse()` are gone, and `Field::NOT_ADDRESSABLE` went with the back-reference it guarded — every public property of a field is addressable, with no exceptions list. `Wizard\RuleScopes` is `schema-html`'s and goes with the ports. |
 | **Rules** | *Done.* [Matcher vocabulary](#rule-authoring), an else-branch, and rules built as values: `$f->when()->equals(…)->then($g->makeRequired())`, composed with `allOf()`/`anyOf()` and added with `addRule()`/`addRules()`. `whenAllMatch()`/`whenAnyMatch()` and both rule builders are gone. An outcome is now an *operation* — `applyTo(Field): Field` — which is what makes it work against an immutable field at all; every one of them was calling a wither and discarding the result, so rules had silently stopped doing anything. All twelve matchers exist, and a field offers only the ones its value can answer — `$text->when()` has no `isAtLeast` to call. An outcome is the field put through its own withers: `then($insurance->makeRequired()->mustBeAccepted())`, with the rule storing the difference. |
-| **API surface** | `addXField()` becomes `createXField()` plus an explicit add; `pairWith()` and `Field::$schema` are removed; `type` stops being reported as a constraint; every row in [API.md](API.md) confirmed and the public API frozen. |
-| **Messages** | Wording becomes part of the core, as *installable language packs* rather than strings in the library. One integration point — `$fieldResult->messages` — a `Message\Provider` and a locale, both passed to `validate()`. Packs are MessageFormat 2 data with no code in them, so every implementation of this library renders the same sentence. Entirely optional: with no provider the library behaves exactly as it did. See [MESSAGES.md](MESSAGES.md). |
-| **Retire the rewrite-era tests** | *Done.* A rewrite needs tests asserting the *old* behaviour is gone; they earn their keep while both shapes exist in living memory and become noise the moment `2.0` ships, since nobody writing against a 2.x API needs telling that a 1.x one is absent. Each was run one last time to confirm the removal, then deleted — four standalone tests plus `NamingTest`'s 31-row removal matrix. Tests asserting a *live* design boundary were kept, and the distinction is recorded in TODO.md. `AtomicField::getConstraints()` has gone too, with `constraints()` becoming the `$constraints` property. |
+| **API surface** | *Done.* `addXField()` becomes `createXField()` plus an explicit add; `pairWith()` and `Field::$schema` are removed; `type` stops being reported as a constraint; the public API frozen. [API.md](API.md) began as a checklist to confirm each part of it and is now its reference, with `tests/Api` as the authority. |
+| **Messages** | *Done.* Wording becomes part of the core, as *installable language packs* rather than strings in the library. One integration point — `$fieldResult->messages` — a `Message\Provider` and a locale, both passed to `validate()`. Packs are MessageFormat 2 data with no code in them, so every implementation of this library renders the same sentence. Entirely optional: with no provider the library behaves exactly as it did. See [MESSAGES.md](MESSAGES.md). |
+| **Retire the rewrite-era tests** | *Done.* A rewrite needs tests asserting the *old* behaviour is gone; they earn their keep while both shapes exist in living memory and become noise the moment `2.0` ships, since nobody writing against a 2.x API needs telling that a 1.x one is absent. Each was run one last time to confirm the removal, then deleted — four standalone tests plus `NamingTest`'s 31-row removal matrix. Tests asserting a *live* design boundary were kept. `AtomicField::getConstraints()` has gone too, with `constraints()` becoming the `$constraints` property. |
 
 <a id="feature-releases"></a>
 

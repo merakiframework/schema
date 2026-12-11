@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fd737ec8e3478a11b78c3908a76bbf67",
+    "content-hash": "f897c39d2c7be5411b82c82efbcda813",
     "packages": [
         {
             "name": "bjeavons/zxcvbn-php",
@@ -1338,7 +1338,7 @@
         },
         {
             "name": "meraki/schema-spec",
-            "version": "dev-main",
+            "version": "v1.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/merakiframework/schema-spec.git",
@@ -1357,7 +1357,6 @@
                 "opis/json-schema": "^2.6",
                 "phpunit/phpunit": "^11.5"
             },
-            "default-branch": true,
             "bin": [
                 "bin/check-language-pack"
             ],
@@ -5417,9 +5416,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "meraki/schema-spec": 20
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
