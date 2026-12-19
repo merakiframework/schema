@@ -411,11 +411,18 @@ none of that needs the message parsed.
 
 ### Do not pass your platform's upload struct through
 
-`File` takes a name, a claimed type and a reported size. PHP's `$_FILES` entry also carries
+`File` takes a name, a type and a size. PHP's `$_FILES` entry also carries
 `tmp_name`, `error` and `full_path`; those describe how one language's web SAPI received an
 upload, which is not a fact about the file and means nothing to a port in another language.
 Hand over the three — or, when the transfer failed, `Field\Unreceived::oversized()` or
 `::interrupted()`, which say what happened in words any port can use.
+
+**Hand over the type the file's bytes show, never the one the client claimed.** The core does not
+open files (see `File\Value`), so a port that forwards the multipart `Content-Type` makes
+`allowTypes()` check a string the sender chose: a page renamed `photo.png` passes as a PNG. Read
+the type from the bytes with your platform's sniffer — `finfo` in PHP — and hand over
+`application/octet-stream` when they cannot be read, so no type list accepts the file by
+accident. `meraki/schema-html`'s `Input` does this for you from 1.1.0.
 
 ## What you cannot do
 
