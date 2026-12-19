@@ -10,6 +10,36 @@ is a commit subject, with the body kept because the body is where the reasoning 
 
 ## Unreleased
 
+### Ready the docs and dependencies for 2.0.0-rc.1
+
+`2bed7dfa` · 2026-12-11
+
+Every 2.0.0 theme on the roadmap is in main, so what was left was
+what the docs said about it and what the tests ran against.
+
+UPGRADING.md is a guide from 1.14.0 alone. Notes that compared one
+alpha with another are gone; what a 1.x reader needs from them is
+folded into the sections that survive: a card's name and security
+code are optional, an unrecognised subdivision fails
+knownSubdivision, a part a country has no place for is ignored, each
+part is required, optional or ignored. It says 1.x should not be
+used, and that schema-html 2.0 follows.
+
+The scope string format is frozen with the rest of the public API.
+Nested parts would only widen it, so they can come in a minor.
+
+meraki/schema-spec is required at ^1.3 rather than dev-main, so a
+tagged release's tests run against a released spec. The lock names
+v1.3.0, the same commit as before.
+
+README's banner no longer says alpha, and installs ^2.0. ROADMAP marks
+every theme done and gives 2.0.0 its two stages. LIMITATIONS drops
+"pre-release" and the sealing it said was left to do.
+
+tools/changelog.php pushes a heading in a commit body three levels
+down, so a body's "## tools/check-conventions.php" no longer reads as
+a release in the file's outline.
+
 ### Install the English pack by its release, not dev-main
 
 `983c1df2` · 2026-12-11
